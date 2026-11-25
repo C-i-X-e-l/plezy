@@ -892,7 +892,7 @@ class SettingsService extends BaseSharedPreferencesService {
   static const globalShaderPreset = StringPref('global_shader_preset', defaultValue: 'none');
   static const requireProfileSelectionOnOpen = BoolPref('require_profile_selection_on_open');
   static const useExternalPlayer = _UseExternalPlayerPref();
-  static const forceTvMode = BoolPref('force_tv_mode');
+  static const forceTvMode = BoolPref('force_tv_mode', defaultValue: true);
   static const visualEffects = EnumPref<VisualEffectsSetting>(
     'visual_effects',
     values: VisualEffectsSetting.values,
@@ -1009,7 +1009,7 @@ class SettingsService extends BaseSharedPreferencesService {
   );
   static const startInFullscreen = BoolPref('start_in_fullscreen');
   static const exitFullscreenOnPlayerClose = BoolPref('exit_fullscreen_on_player_close');
-  static const showOsdOnPause = BoolPref('show_osd_on_pause');
+  static const showOsdOnPause = BoolPref('show_osd_on_pause', defaultValue: true);
 
   static const playbackBufferTier = EnumPref<PlaybackBufferTier>(
     'playback_buffer_tier',
