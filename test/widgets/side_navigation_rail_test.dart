@@ -955,4 +955,61 @@ void main() {
     expect(_railItemDecoration(tester, item)?.color, isNotNull);
     expect(parentBuilds, 1);
   });
+
+  testWidgets('showSearchAtTopOfSidebar places Search above Home while keeping Home focused by default', (
+    tester,
+  ) async {
+    final settings = await SettingsService.getInstance();
+    await settings.write(SettingsService.showSearchAtTopOfSidebar, true);
+
+    final librariesProvider = LibrariesProvider();
+    addTearDown(librariesProvider.dispose);
+    final hiddenLibrariesProvider = HiddenLibrariesProvider();
+    addTearDown(hiddenLibrariesProvider.dispose);
+    final multiServerProvider = testMultiServerProvider(MultiServerManager());
+    addTearDown(multiServerProvider.dispose);
+
+    final sideNavKey = GlobalKey<SideNavigationRailState>();
+    NavigationTabId? selectedTab;
+
+    await tester.pumpWidget(
+      TranslationProvider(
+        child: MultiProvider(
+          providers: [
+            ChangeNotifierProvider<LibrariesProvider>.value(value: librariesProvider),
+            ChangeNotifierProvider<HiddenLibrariesProvider>.value(value: hiddenLibrariesProvider),
+            ChangeNotifierProvider<MultiServerProvider>.value(value: multiServerProvider),
+          ],
+          child: MaterialApp(
+            theme: ThemeData(extensions: const [testMonoTokens]),
+            home: Scaffold(
+              body: SideNavigationRail(
+                key: sideNavKey,
+                selectedTab: NavigationTabId.discover,
+                isSidebarFocused: true,
+                alwaysExpanded: true,
+                onDestinationSelected: (tab) => selectedTab = tab,
+                onLibrarySelected: (_) {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final searchTop = tester.getTopLeft(find.text('Search')).dy;
+    final homeTop = tester.getTopLeft(find.text('Home')).dy;
+    expect(searchTop, lessThan(homeTop));
+
+    sideNavKey.currentState!.focusActiveItem();
+    await tester.pumpAndSettle();
+
+    await _press(tester, LogicalKeyboardKey.enter);
+    expect(selectedTab, NavigationTabId.discover);
+
+    await _press(tester, LogicalKeyboardKey.arrowUp);
+    await _press(tester, LogicalKeyboardKey.enter);
+    expect(selectedTab, NavigationTabId.search);
+  });
 }

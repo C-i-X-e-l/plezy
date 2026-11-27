@@ -158,6 +158,13 @@ class AppearanceSettingsScreen extends StatelessWidget {
               ),
             if (PlatformDetector.shouldUseSideNavigation(context))
               SettingSwitchTile(
+                pref: SettingsService.showSearchAtTopOfSidebar,
+                icon: Symbols.search_rounded,
+                title: t.settings.showSearchAtTopOfSidebar,
+                subtitle: t.settings.showSearchAtTopOfSidebarDescription,
+              ),
+            if (PlatformDetector.shouldUseSideNavigation(context))
+              SettingSwitchTile(
                 pref: SettingsService.groupLibrariesByServer,
                 icon: Symbols.dns_rounded,
                 title: t.settings.groupLibrariesByServer,

@@ -759,10 +759,12 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
     required bool hasNowPlaying,
     required bool hasExplore,
     required bool isCollapsed,
+    required bool searchAtTop,
   }) {
     return [
       if (widget.isOfflineMode && widget.onReconnect != null) _kReconnect,
       if (!widget.isOfflineMode) ...[
+        if (searchAtTop) _kSearch,
         _kHome,
         if (hasNowPlaying) _kNowPlaying,
         _kLibraries,
@@ -778,7 +780,7 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
         ],
         if (hasLiveTv) 'liveTv',
         if (hasExplore) _kExplore,
-        _kSearch,
+        if (!searchAtTop) _kSearch,
       ],
       if (_showDownloads) _kDownloads,
       _kSettings,
@@ -899,10 +901,12 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
         FullscreenStateManager(),
         SettingsService.instance.listenable(SettingsService.groupLibrariesByServer),
         SettingsService.instance.listenable(SettingsService.showExploreTab),
+        SettingsService.instance.listenable(SettingsService.showSearchAtTopOfSidebar),
         SettingsService.instance.listenable(SettingsService.librariesSectionExpanded),
       ]),
       builder: (context, _) {
         final hasExplore = hasExploreSource && SettingsService.instance.read(SettingsService.showExploreTab);
+        final searchAtTop = SettingsService.instance.read(SettingsService.showSearchAtTopOfSidebar);
         // Server grouping: only when multi-server AND the user-facing toggle is on.
         final groupByServerSetting = SettingsService.instance.read(SettingsService.groupLibrariesByServer);
         final showServerHeaders = serverIds.length > 1 && groupByServerSetting;
@@ -937,6 +941,7 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
           hasNowPlaying: nowPlayingTrack != null,
           hasExplore: hasExplore,
           isCollapsed: isCollapsed,
+          searchAtTop: searchAtTop,
         );
         _debugAssertUniqueFocusOrder(focusOrder);
         return TapRegion(
@@ -1018,6 +1023,18 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
                                       const SizedBox(height: _itemGap),
                                     ],
                                     if (!widget.isOfflineMode) ...[
+                                      if (searchAtTop) ...[
+                                        _buildNavItem(
+                                          icon: Symbols.search_rounded,
+                                          selectedIcon: Symbols.search_rounded,
+                                          label: Translations.of(context).common.search,
+                                          isSelected: widget.selectedTab == NavigationTabId.search,
+                                          onTap: () => widget.onDestinationSelected(NavigationTabId.search),
+                                          focusNode: _focusTracker.get(_kSearch),
+                                          isCollapsed: isCollapsed,
+                                        ),
+                                        const SizedBox(height: _itemGap),
+                                      ],
                                       _buildNavItem(
                                         icon: Symbols.home_rounded,
                                         selectedIcon: Symbols.home_rounded,
@@ -1065,16 +1082,18 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
                                         ),
                                         const SizedBox(height: _itemGap),
                                       ],
-                                      _buildNavItem(
-                                        icon: Symbols.search_rounded,
-                                        selectedIcon: Symbols.search_rounded,
-                                        label: Translations.of(context).common.search,
-                                        isSelected: widget.selectedTab == NavigationTabId.search,
-                                        onTap: () => widget.onDestinationSelected(NavigationTabId.search),
-                                        focusNode: _focusTracker.get(_kSearch),
-                                        isCollapsed: isCollapsed,
-                                      ),
-                                      const SizedBox(height: _itemGap),
+                                      if (!searchAtTop) ...[
+                                        _buildNavItem(
+                                          icon: Symbols.search_rounded,
+                                          selectedIcon: Symbols.search_rounded,
+                                          label: Translations.of(context).common.search,
+                                          isSelected: widget.selectedTab == NavigationTabId.search,
+                                          onTap: () => widget.onDestinationSelected(NavigationTabId.search),
+                                          focusNode: _focusTracker.get(_kSearch),
+                                          isCollapsed: isCollapsed,
+                                        ),
+                                        const SizedBox(height: _itemGap),
+                                      ],
                                     ],
                                     // Downloads (hidden on Apple TV — no user
                                     // file storage)

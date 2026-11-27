@@ -876,6 +876,7 @@ class SettingsService extends BaseSharedPreferencesService {
   /// keep working while the tab is hidden.
   static const showExploreTab = BoolPref('show_explore_tab', defaultValue: true);
   static const alwaysKeepSidebarOpen = BoolPref('always_keep_sidebar_open');
+  static const showSearchAtTopOfSidebar = BoolPref('show_search_at_top_of_sidebar', defaultValue: true);
 
   /// Sidebar Libraries section expansion. Persisted so a collapsed section
   /// stays collapsed across launches instead of springing back open (#1896).
@@ -1542,6 +1543,7 @@ class SettingsService extends BaseSharedPreferencesService {
     startupSection,
     showExploreTab,
     alwaysKeepSidebarOpen,
+    showSearchAtTopOfSidebar,
     librariesSectionExpanded,
     showUnwatchedCount,
     showWatchedIndicators,
