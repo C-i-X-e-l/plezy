@@ -80,9 +80,25 @@ class FocusTheme {
     ];
   }
 
+  /// Rich multi-stop / dual-tone focus halo used by modern skins so the
+  /// poster highlight bloom clearly radiates beyond the focused card.
+  static List<BoxShadow> skinFocusGlowShadows(Color primary, [Color? secondary]) {
+    final second = secondary ?? primary;
+    return [
+      BoxShadow(
+        color: primary.withValues(alpha: 0.58),
+        blurRadius: 16,
+        spreadRadius: 2.0,
+        offset: const Offset(0, -1.5),
+      ),
+      BoxShadow(color: second.withValues(alpha: 0.44), blurRadius: 28, spreadRadius: 2.5, offset: const Offset(0, 3.0)),
+      BoxShadow(color: primary.withValues(alpha: 0.24), blurRadius: 42, spreadRadius: 1.0),
+    ];
+  }
+
   /// How far the focus glow visibly reaches beyond the card edge. Used to size
   /// the overlay paint area so the blur is not clipped.
-  static double get focusGlowExtent => focusGlowOuterBlurRadius * 2 + focusGlowSpreadRadius;
+  static double get focusGlowExtent => 42 * 2 + 4;
 
   /// Translucent fill over video for on-media controls, which sit on dark
   /// frames whatever the app theme is. Pass it as the wrapper's `focusColor`

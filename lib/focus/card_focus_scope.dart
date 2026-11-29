@@ -1,39 +1,39 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../services/settings_service.dart';
+import '../theme/app_skin.dart';
+import 'focus_glow_overlay.dart';
 import 'focus_theme.dart';
 
 /// Exposes the focus state of an enclosing focus wrapper to a descendant
 /// [CardFocusBorder] that draws the focus border itself.
-///
-/// The shared focus chrome ([buildFocusChrome]) inserts this instead of painting
-/// a border when `delegateFocusBorder` is set, so cards can
-/// put the border on the exact rect the design highlights (the poster image,
-/// not the card-plus-captions rect — issue #1278). Only the [CardFocusBorder]
-/// element registers a dependency, so a focus flip rebuilds just that border
-/// box: a stable `child:` card subtree (e.g. the TV rail's MediaCard) is not
-/// rebuilt.
 class CardFocusScope extends InheritedWidget {
-  const CardFocusScope({super.key, required this.showFocus, required super.child});
+  const CardFocusScope({super.key, required this.showFocus, bool? showGlow, required super.child})
+    : showGlow = showGlow ?? showFocus;
 
   /// Whether the enclosing wrapper currently shows focus visuals
   /// (focused while in keyboard/d-pad input mode).
   final bool showFocus;
 
+  /// Whether the enclosing wrapper allows the outer focus glow (e.g. gated off
+  /// while a TV rail vertical scroll is animating).
+  final bool showGlow;
+
   /// Null when no delegating wrapper is above (touch mode skips the focus
   /// wrappers entirely) — [CardFocusBorder] then renders its child bare.
   static bool? maybeOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<CardFocusScope>()?.showFocus;
 
+  static CardFocusScope? maybeScopeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<CardFocusScope>();
+
   @override
-  bool updateShouldNotify(CardFocusScope oldWidget) => showFocus != oldWidget.showFocus;
+  bool updateShouldNotify(CardFocusScope oldWidget) =>
+      showFocus != oldWidget.showFocus || showGlow != oldWidget.showGlow;
 }
 
-/// Draws the focus border around its child based on the enclosing
-/// [CardFocusScope], letting the card decide which rect gets highlighted.
-///
-/// Defaults to an outside stroke so the border hugs the child exactly like the
-/// full-bleed card treatment (the child's own corner radius nests inside it).
-/// Decoration only — never affects layout. Renders the child unchanged when no
-/// scope is present.
+/// Draws the focus border (and modern-skin gradient border + multi-tone glow)
+/// around its child based on the enclosing [CardFocusScope].
 class CardFocusBorder extends StatelessWidget {
   const CardFocusBorder({
     super.key,
@@ -53,20 +53,84 @@ class CardFocusBorder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final showFocus = CardFocusScope.maybeOf(context);
-    if (showFocus == null) return child;
+    final scope = CardFocusScope.maybeScopeOf(context);
+    if (scope == null) return child;
+    final showFocus = scope.showFocus;
+    final skin = AppSkinSpec.of(SettingsService.instanceOrNull?.read(SettingsService.appSkin) ?? AppSkin.classic);
 
-    return AnimatedContainer(
-      duration: FocusTheme.getAnimationDuration(context),
-      curve: Curves.easeOutCubic,
-      foregroundDecoration: FocusTheme.focusDecoration(
-        context,
-        isFocused: showFocus,
-        borderRadius: borderRadius,
-        radii: borderRadii,
-        borderStrokeAlign: strokeAlign,
-      ),
+    if (skin.isClassic) {
+      return AnimatedContainer(
+        duration: FocusTheme.getAnimationDuration(context),
+        curve: Curves.easeOutCubic,
+        foregroundDecoration: FocusTheme.focusDecoration(
+          context,
+          isFocused: showFocus,
+          borderRadius: borderRadius,
+          radii: borderRadii,
+          borderStrokeAlign: strokeAlign,
+        ),
+        child: child,
+      );
+    }
+
+    final effectiveRadius = borderRadii ?? BorderRadius.circular(borderRadius);
+    final bordered = CustomPaint(
+      foregroundPainter: showFocus
+          ? _GradientFocusBorderPainter(
+              borderRadius: effectiveRadius,
+              colors: skin.focusGradientColors,
+              strokeWidth: skin.focusBorderWidth,
+              strokeAlign: strokeAlign,
+            )
+          : null,
       child: child,
     );
+
+    return FocusGlowOverlay(
+      isFocused: scope.showGlow,
+      borderRadius: borderRadius,
+      color: skin.focusGlowPrimary,
+      secondaryColor: skin.focusGlowSecondary,
+      useSkinIntensity: true,
+      child: bordered,
+    );
   }
+}
+
+class _GradientFocusBorderPainter extends CustomPainter {
+  const _GradientFocusBorderPainter({
+    required this.borderRadius,
+    required this.colors,
+    required this.strokeWidth,
+    required this.strokeAlign,
+  });
+
+  final BorderRadius borderRadius;
+  final List<Color> colors;
+  final double strokeWidth;
+  final double strokeAlign;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final inflate = strokeWidth * (strokeAlign + 1) / 2 - strokeWidth / 2;
+    final rect = (Offset.zero & size).inflate(inflate);
+    final rrect = borderRadius.toRRect(rect);
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..shader = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: colors,
+      ).createShader(rect);
+    canvas.drawRRect(rrect, paint);
+  }
+
+  @override
+  bool shouldRepaint(_GradientFocusBorderPainter oldDelegate) =>
+      oldDelegate.borderRadius != borderRadius ||
+      oldDelegate.strokeWidth != strokeWidth ||
+      oldDelegate.strokeAlign != strokeAlign ||
+      !listEquals(oldDelegate.colors, colors);
 }

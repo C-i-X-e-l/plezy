@@ -668,6 +668,54 @@ class Translations$settings$en {
 	/// en: 'Place the Search button above Home in the left navigation bar'
 	String get showSearchAtTopOfSidebarDescription => 'Place the Search button above Home in the left navigation bar';
 
+	/// en: 'Skin'
+	String get skin => 'Skin';
+
+	/// en: 'Choose the visual style for the interface and player overlay'
+	String get skinDescription => 'Choose the visual style for the interface and player overlay';
+
+	/// en: 'Classic'
+	String get skinClassic => 'Classic';
+
+	/// en: 'Liquid Glass'
+	String get skinLiquidGlass => 'Liquid Glass';
+
+	/// en: 'Cinema Noir'
+	String get skinCinemaNoir => 'Cinema Noir';
+
+	/// en: 'Neon Horizon'
+	String get skinNeonHorizon => 'Neon Horizon';
+
+	/// en: 'Ambient Chroma'
+	String get skinAmbientChroma => 'Ambient Chroma';
+
+	/// en: 'Solaris'
+	String get skinSolaris => 'Solaris';
+
+	/// en: 'Overlay Cover Art'
+	String get overlayCoverArt => 'Overlay Cover Art';
+
+	/// en: 'Show poster cover art on the video player overlay'
+	String get overlayCoverArtDescription => 'Show poster cover art on the video player overlay';
+
+	/// en: 'Off'
+	String get overlayCoverArtOff => 'Off';
+
+	/// en: 'Small'
+	String get overlayCoverArtSmall => 'Small';
+
+	/// en: 'Medium'
+	String get overlayCoverArtMedium => 'Medium';
+
+	/// en: 'Large'
+	String get overlayCoverArtLarge => 'Large';
+
+	/// en: 'Show Logo'
+	String get showLogo => 'Show Logo';
+
+	/// en: 'Display title logos instead of plain text on spotlight and detail screens'
+	String get showLogoDescription => 'Display title logos instead of plain text on spotlight and detail screens';
+
 	/// en: 'Show Unwatched Count'
 	String get showUnwatchedCount => 'Show Unwatched Count';
 
@@ -8358,6 +8406,22 @@ extension on Translations {
 			'settings.alwaysKeepSidebarOpenDescription' => 'Sidebar stays expanded and content area adjusts to fit',
 			'settings.showSearchAtTopOfSidebar' => 'Search at Top of Sidebar',
 			'settings.showSearchAtTopOfSidebarDescription' => 'Place the Search button above Home in the left navigation bar',
+			'settings.skin' => 'Skin',
+			'settings.skinDescription' => 'Choose the visual style for the interface and player overlay',
+			'settings.skinClassic' => 'Classic',
+			'settings.skinLiquidGlass' => 'Liquid Glass',
+			'settings.skinCinemaNoir' => 'Cinema Noir',
+			'settings.skinNeonHorizon' => 'Neon Horizon',
+			'settings.skinAmbientChroma' => 'Ambient Chroma',
+			'settings.skinSolaris' => 'Solaris',
+			'settings.overlayCoverArt' => 'Overlay Cover Art',
+			'settings.overlayCoverArtDescription' => 'Show poster cover art on the video player overlay',
+			'settings.overlayCoverArtOff' => 'Off',
+			'settings.overlayCoverArtSmall' => 'Small',
+			'settings.overlayCoverArtMedium' => 'Medium',
+			'settings.overlayCoverArtLarge' => 'Large',
+			'settings.showLogo' => 'Show Logo',
+			'settings.showLogoDescription' => 'Display title logos instead of plain text on spotlight and detail screens',
 			'settings.showUnwatchedCount' => 'Show Unwatched Count',
 			'settings.showUnwatchedCountDescription' => 'Display unwatched episode count on shows and seasons',
 			'settings.showWatchedIndicators' => 'Show Watched Indicators',
@@ -8636,6 +8700,8 @@ extension on Translations {
 			'settings.scopeZoom' => 'Zoom',
 			'settings.scopeSyncOffsets' => 'Audio & Subtitle Sync',
 			'settings.playerScopeOff' => 'Don\'t save',
+			_ => null,
+		} ?? switch (path) {
 			'settings.playerScopeGlobal' => 'Everywhere',
 			'settings.playerScopeLibrary' => 'Per library',
 			'settings.playerScopeTitle' => 'Per show or movie',
@@ -8652,8 +8718,6 @@ extension on Translations {
 			'themeEditor.startFrom' => 'Start from',
 			'themeEditor.startFromDescription' => 'Copy all colors from another theme',
 			'themeEditor.colors' => 'Colors',
-			_ => null,
-		} ?? switch (path) {
 			'themeEditor.preview' => 'Preview',
 			'themeEditor.slots.bg' => 'Background',
 			'themeEditor.slots.surface' => 'Surface',
@@ -9150,6 +9214,8 @@ extension on Translations {
 			'profiles.plexHomeAccount' => 'Plex Home account',
 			'profiles.plexAccountChip' => ({required Object account}) => 'Plex account: ${account}',
 			'profiles.plexAccountUserChip' => ({required Object user, required Object account}) => '${user} via ${account}',
+			_ => null,
+		} ?? switch (path) {
 			'profiles.connectionDefault' => 'Default',
 			'profiles.connectionAs' => ({required Object displayName}) => 'as ${displayName}',
 			'profiles.makeDefault' => 'Make default',
@@ -9166,8 +9232,6 @@ extension on Translations {
 			'profiles.incorrectPin' => 'Incorrect PIN.',
 			'profiles.incorrectPinTryAgain' => 'Incorrect PIN. Please try again.',
 			'profiles.sourceProfileMissingParentAccount' => 'Source profile is missing its parent account.',
-			_ => null,
-		} ?? switch (path) {
 			'profiles.failedToLoadHomeUsers' => 'Could not load your Plex Home users. Check your connection and try again.',
 			'profiles.failedToVerifyPin' => 'Failed to verify PIN.',
 			'profiles.newProfile' => 'New profile',
@@ -9664,6 +9728,8 @@ extension on Translations {
 			'liveTv.noScheduledRecordings' => 'Nothing scheduled to record',
 			'liveTv.manageRecording' => 'Manage recording',
 			'liveTv.cancelRecording' => 'Cancel recording',
+			_ => null,
+		} ?? switch (path) {
 			'liveTv.cancelRecordingTitle' => 'Cancel this recording?',
 			'liveTv.cancelRecordingMessage' => ({required Object title}) => '${title} will no longer be recorded.',
 			'liveTv.deleteRule' => 'Delete rule',
@@ -9680,8 +9746,6 @@ extension on Translations {
 			'liveTv.processRecordingRules' => 'Re-evaluate rules',
 			'liveTv.recordingInProgress' => 'Recording now',
 			'liveTv.recordingsCount' => ({required Object count}) => '${count} scheduled',
-			_ => null,
-		} ?? switch (path) {
 			'liveTv.editRule' => 'Edit rule',
 			'liveTv.editRuleAction' => 'Edit',
 			'liveTv.recordingRuleUpdated' => 'Recording rule updated',
@@ -10178,6 +10242,8 @@ extension on Translations {
 			'performanceOverlay.dvRouteBaseLayerHlg' => 'HLG base layer',
 			'performanceOverlay.dvRouteBaseLayerSdr' => 'SDR base layer',
 			'performanceOverlay.dvRouteReshaped' => 'RPU reshaped (gpu-next)',
+			_ => null,
+		} ?? switch (path) {
 			'performanceOverlay.p7Conversion' => 'P7 Conv',
 			'performanceOverlay.sampleRate' => 'Sample Rate',
 			'performanceOverlay.pixelFormat' => 'Pixel Fmt',
@@ -10194,8 +10260,6 @@ extension on Translations {
 			'performanceOverlay.dvSampleAverage' => 'DV Sample Avg',
 			'performanceOverlay.maxLuma' => 'Max Luma',
 			'performanceOverlay.minLuma' => 'Min Luma',
-			_ => null,
-		} ?? switch (path) {
 			'performanceOverlay.maxCll' => 'MaxCLL',
 			'performanceOverlay.maxFall' => 'MaxFALL',
 			'performanceOverlay.cacheUsed' => 'Cache Used',

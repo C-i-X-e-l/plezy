@@ -44,6 +44,7 @@ import '../widgets/media_card.dart';
 import '../widgets/media_rating_badge.dart';
 import '../widgets/fitted_metadata_line.dart';
 import '../i18n/strings.g.dart';
+import '../theme/app_skin.dart';
 import '../theme/mono_tokens.dart';
 import '../widgets/cycling_media_backdrop.dart';
 import '../widgets/optimized_media_image.dart';
@@ -4231,7 +4232,8 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
       foreground: theme.colorScheme.onSurface,
     );
 
-    if (metadata.clearLogoPath == null) {
+    final showLogo = SettingsService.instanceOrNull?.read(SettingsService.showClearLogo) ?? true;
+    if (!showLogo || metadata.clearLogoPath == null) {
       return SizedBox(width: fallbackWidth, height: height, child: titleFallback(context));
     }
 

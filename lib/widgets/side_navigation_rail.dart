@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:ui' show lerpDouble;
+import 'dart:ui' show ImageFilter, lerpDouble;
 import '../media/ids.dart';
 import 'dart:io' show Platform;
 
@@ -30,6 +30,7 @@ import '../utils/library_grouping.dart';
 import 'music/equalizer_icon.dart';
 import '../providers/multi_server_provider.dart';
 import '../services/fullscreen_state_manager.dart';
+import '../theme/app_skin.dart';
 import '../theme/mono_tokens.dart';
 import '../widgets/backend_badge.dart';
 import '../i18n/strings.g.dart';
@@ -90,6 +91,10 @@ class NavigationRailItem extends StatelessWidget {
   final IconData icon;
   final IconData? selectedIcon;
 
+  /// Optional icon used exclusively in the collapsed icon-only pill (e.g. the
+  /// active library's Movies / TV Shows / Music glyph when the rail collapses).
+  final IconData? collapsedIcon;
+
   /// Custom leading widget rendered instead of the [icon] (e.g. the Now
   /// Playing item's equalizer). Should be at most [iconSize] tall/wide.
   final Widget? iconWidget;
@@ -144,6 +149,7 @@ class NavigationRailItem extends StatelessWidget {
     super.key,
     required this.icon,
     this.selectedIcon,
+    this.collapsedIcon,
     this.iconWidget,
     required this.label,
     this.collapsedLabel,
@@ -166,6 +172,23 @@ class NavigationRailItem extends StatelessWidget {
     this.onNavigateRight,
   });
 
+  AppSkinSpec _skinSpec() =>
+      AppSkinSpec.of(SettingsService.instanceOrNull?.read(SettingsService.appSkin) ?? AppSkin.classic);
+
+  bool _isHighlighted({required bool focused, required bool collapsedLayout, required AppSkinSpec skin}) {
+    final allowCollapsedSelected = !skin.isClassic || !(collapsedLayout && PlatformDetector.isTV());
+    final showSelected = isSelected && !suppressSelectedBackground && allowCollapsedSelected;
+    return focused || showSelected;
+  }
+
+  bool _usesInvertedForeground({required bool focused, required bool collapsedLayout, required AppSkinSpec skin}) {
+    if (skin.isClassic) return false;
+    if (!_isHighlighted(focused: focused, collapsedLayout: collapsedLayout, skin: skin)) return false;
+    return skin.sidebarActiveStyle == SidebarActiveStyle.glassOrb ||
+        skin.sidebarActiveStyle == SidebarActiveStyle.amberPill ||
+        skin.sidebarActiveStyle == SidebarActiveStyle.solarisGradientPill;
+  }
+
   Color? _indicatorColorForLayout(MonoTokens t, {required bool focused, required bool collapsedLayout}) {
     // The collapsed TV rail is a transparent overlay strip; a persistent
     // active pill over artwork is noise there, so it shows focus only.
@@ -183,45 +206,178 @@ class NavigationRailItem extends StatelessWidget {
     );
   }
 
-  Widget _leadingIcon(MonoTokens t) =>
-      iconWidget ??
-      AppIcon(
-        isSelected && selectedIcon != null ? selectedIcon! : icon,
-        fill: 1,
-        size: iconSize,
-        color: isSelected ? t.accent : t.textMuted,
+  BoxDecoration _indicatorDecoration(
+    MonoTokens t, {
+    required bool focused,
+    required double expansion,
+    required AppSkinSpec skin,
+    required bool collapsedLayout,
+  }) {
+    final radius = BorderRadius.circular(MonoTokens.radiusFull);
+    if (skin.isClassic) {
+      return BoxDecoration(
+        color: _indicatorColor(t, focused: focused, expansion: expansion),
+        borderRadius: radius,
       );
+    }
 
-  static double _collapsedItemWidth(BuildContext context) =>
-      SideNavigationRailState.collapsedWidthForContext(context) -
-      2 * SideNavigationRailState.horizontalPaddingForContext(context, isCollapsed: true);
+    final highlighted = _isHighlighted(focused: focused, collapsedLayout: collapsedLayout, skin: skin);
+    if (!highlighted) {
+      return BoxDecoration(borderRadius: radius);
+    }
+
+    switch (skin.sidebarActiveStyle) {
+      case SidebarActiveStyle.classic:
+        return BoxDecoration(
+          color: _indicatorColor(t, focused: focused, expansion: expansion),
+          borderRadius: radius,
+        );
+      case SidebarActiveStyle.glassOrb:
+        return BoxDecoration(
+          color: Colors.white.withValues(alpha: focused ? 0.98 : 0.92),
+          borderRadius: radius,
+          boxShadow: [
+            BoxShadow(color: Colors.white.withValues(alpha: focused ? 0.65 : 0.45), blurRadius: 16, spreadRadius: 1),
+          ],
+        );
+      case SidebarActiveStyle.goldLeftBar:
+        return BoxDecoration(
+          color: skin.osdAccentColor.withValues(alpha: focused ? 0.22 : 0.12),
+          borderRadius: BorderRadius.circular(10),
+        );
+      case SidebarActiveStyle.neonGradientPill:
+        return BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFFFF7A45), Color(0xFFFF2F7A)],
+          ),
+          borderRadius: BorderRadius.circular(collapsedLayout ? 14 : MonoTokens.radiusFull),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFFFF4A5A).withValues(alpha: focused ? 0.65 : 0.48),
+              blurRadius: 16,
+              spreadRadius: 1,
+            ),
+          ],
+        );
+      case SidebarActiveStyle.amberPill:
+        return BoxDecoration(
+          color: skin.osdAccentColor.withValues(alpha: focused ? 1.0 : 0.94),
+          borderRadius: radius,
+          boxShadow: [BoxShadow(color: skin.osdAccentColor.withValues(alpha: focused ? 0.48 : 0.30), blurRadius: 14)],
+        );
+      case SidebarActiveStyle.solarisGradientPill:
+        return BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF4DD0C5), Color(0xFFFFB74D)],
+          ),
+          borderRadius: BorderRadius.circular(collapsedLayout ? 14 : MonoTokens.radiusFull),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFFFFB74D).withValues(alpha: focused ? 0.56 : 0.38),
+              blurRadius: 16,
+              spreadRadius: 1,
+            ),
+            BoxShadow(color: const Color(0xFF4DD0C5).withValues(alpha: focused ? 0.36 : 0.24), blurRadius: 12),
+          ],
+        );
+    }
+  }
+
+  Widget _leadingIcon(MonoTokens t, {required bool focused, required bool collapsedLayout, required AppSkinSpec skin}) {
+    if (iconWidget != null) return iconWidget!;
+    final highlighted = _isHighlighted(focused: focused, collapsedLayout: collapsedLayout, skin: skin);
+    final Color color;
+    if (_usesInvertedForeground(focused: focused, collapsedLayout: collapsedLayout, skin: skin)) {
+      color = const Color(0xFF0A0E14);
+    } else if (highlighted && skin.sidebarActiveStyle == SidebarActiveStyle.neonGradientPill) {
+      color = Colors.white;
+    } else if (isSelected || focused) {
+      color = t.accent;
+    } else {
+      color = t.textMuted;
+    }
+    final resolvedIcon = collapsedLayout && collapsedIcon != null
+        ? collapsedIcon!
+        : (isSelected && selectedIcon != null ? selectedIcon! : icon);
+    return AppIcon(
+      resolvedIcon,
+      fill: highlighted ? skin.iconFillActive : skin.iconFillIdle,
+      weight: highlighted ? skin.iconWeightActive : skin.iconWeightIdle,
+      size: iconSize,
+      color: color,
+    );
+  }
+
+  static double _collapsedItemWidth(BuildContext context) {
+    final skin = AppSkinSpec.of(SettingsService.instanceOrNull?.read(SettingsService.appSkin) ?? AppSkin.classic);
+    final marginH = skin.floatingSidebar ? skin.sidebarMargin.horizontal : 0.0;
+    return SideNavigationRailState.collapsedWidthForContext(context) -
+        marginH -
+        2 * SideNavigationRailState.horizontalPaddingForContext(context, isCollapsed: true);
+  }
 
   /// M3E collapsed destination: an icon-only pill indicator.
   Widget _buildCollapsedLayout(BuildContext context, MonoTokens t, {required bool focused}) {
+    final skin = _skinSpec();
     final width = _collapsedItemWidth(context);
+    final highlighted = _isHighlighted(focused: focused, collapsedLayout: true, skin: skin);
+    final isOrb = skin.sidebarActiveStyle == SidebarActiveStyle.glassOrb;
+    final isNeonSquare =
+        skin.sidebarActiveStyle == SidebarActiveStyle.neonGradientPill ||
+        skin.sidebarActiveStyle == SidebarActiveStyle.solarisGradientPill;
+    final pillW = isOrb
+        ? 40.0
+        : isNeonSquare
+        ? 42.0
+        : (width < collapsedIndicatorWidth ? width : collapsedIndicatorWidth);
+    final pillH = isOrb
+        ? 40.0
+        : isNeonSquare
+        ? 38.0
+        : collapsedIndicatorHeight;
+
+    final inner = Container(
+      width: pillW.clamp(0.0, width),
+      height: pillH,
+      alignment: .center,
+      decoration: _indicatorDecoration(t, focused: focused, expansion: 0, skin: skin, collapsedLayout: true),
+      child: _leadingIcon(t, focused: focused, collapsedLayout: true, skin: skin),
+    );
+
     return SizedBox(
       width: width,
-      height: collapsedItemHeight,
-      child: Center(
-        child: Semantics(
-          label: collapsedLabel,
-          child: Container(
-            width: width < collapsedIndicatorWidth ? width : collapsedIndicatorWidth,
-            height: collapsedIndicatorHeight,
-            alignment: .center,
-            decoration: BoxDecoration(
-              color: _indicatorColor(t, focused: focused, expansion: 0),
-              borderRadius: BorderRadius.circular(MonoTokens.radiusFull),
+      height: isOrb || isNeonSquare ? 46 : collapsedItemHeight,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          if (skin.sidebarActiveStyle == SidebarActiveStyle.goldLeftBar && highlighted)
+            Positioned(
+              left: 0,
+              top: 7,
+              bottom: 7,
+              child: Container(
+                width: 3.5,
+                decoration: BoxDecoration(
+                  color: skin.osdAccentColor,
+                  borderRadius: BorderRadius.circular(2),
+                  boxShadow: [BoxShadow(color: skin.osdAccentColor.withValues(alpha: 0.55), blurRadius: 8)],
+                ),
+              ),
             ),
-            child: _leadingIcon(t),
+          Center(
+            child: Semantics(label: collapsedLabel, child: inner),
           ),
-        ),
+        ],
       ),
     );
   }
 
   /// M3E expanded destination: full-width stadium indicator behind the row.
-  Widget _labelAtOpacity(BuildContext context, double opacity) {
+  Widget _labelAtOpacity(BuildContext context, double opacity, {Color? overrideColor}) {
     final builder = labelBuilder;
     if (builder != null) return builder(opacity);
 
@@ -229,7 +385,7 @@ class NavigationRailItem extends StatelessWidget {
     final inheritsTextColor =
         label is Text &&
         (textStyle == null || (textStyle.inherit && textStyle.color == null && textStyle.foreground == null));
-    final color = inheritsTextColor ? labelColor ?? DefaultTextStyle.of(context).style.color : null;
+    final color = overrideColor ?? (inheritsTextColor ? labelColor ?? DefaultTextStyle.of(context).style.color : null);
     if (color != null) {
       return DefaultTextStyle.merge(
         style: TextStyle(color: color.withValues(alpha: color.a * opacity)),
@@ -254,27 +410,60 @@ class NavigationRailItem extends StatelessWidget {
     MonoTokens t, {
     required double labelOpacity,
     required bool showLeading,
+    required bool focused,
+    required AppSkinSpec skin,
   }) {
+    final highlighted = _isHighlighted(focused: focused, collapsedLayout: false, skin: skin);
+    final Color? overrideColor;
+    if (_usesInvertedForeground(focused: focused, collapsedLayout: false, skin: skin)) {
+      overrideColor = const Color(0xFF0A0E14);
+    } else if (highlighted && skin.sidebarActiveStyle == SidebarActiveStyle.neonGradientPill) {
+      overrideColor = Colors.white;
+    } else if (highlighted && skin.sidebarActiveStyle == SidebarActiveStyle.goldLeftBar) {
+      overrideColor = skin.osdAccentColor;
+    } else {
+      overrideColor = null;
+    }
     return Row(
       children: [
-        if (showLeading) _leadingIcon(t) else SizedBox(width: iconSize, height: iconSize),
+        if (showLeading)
+          _leadingIcon(t, focused: focused, collapsedLayout: false, skin: skin)
+        else
+          SizedBox(width: iconSize, height: iconSize),
         const SizedBox(width: 11),
-        Expanded(child: _labelAtOpacity(context, labelOpacity)),
+        Expanded(child: _labelAtOpacity(context, labelOpacity, overrideColor: overrideColor)),
         ?_trailingAtOpacity(labelOpacity),
       ],
     );
   }
 
   Widget _buildExpandedLayout(BuildContext context, MonoTokens t, {required bool focused, required bool fixedHeight}) {
-    return Container(
-      constraints: fixedHeight ? null : BoxConstraints(minHeight: expandedHeight),
-      alignment: .centerLeft,
-      padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: fixedHeight ? 0 : 8),
-      decoration: BoxDecoration(
-        color: _indicatorColor(t, focused: focused, expansion: 1),
-        borderRadius: BorderRadius.circular(MonoTokens.radiusFull),
-      ),
-      child: _buildExpandedContent(context, t, labelOpacity: 1, showLeading: true),
+    final skin = _skinSpec();
+    final highlighted = _isHighlighted(focused: focused, collapsedLayout: false, skin: skin);
+    return Stack(
+      children: [
+        Container(
+          constraints: fixedHeight ? null : BoxConstraints(minHeight: expandedHeight),
+          alignment: .centerLeft,
+          padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: fixedHeight ? 0 : 8),
+          decoration: _indicatorDecoration(t, focused: focused, expansion: 1, skin: skin, collapsedLayout: false),
+          child: _buildExpandedContent(context, t, labelOpacity: 1, showLeading: true, focused: focused, skin: skin),
+        ),
+        if (skin.sidebarActiveStyle == SidebarActiveStyle.goldLeftBar && highlighted)
+          Positioned(
+            left: 0,
+            top: 9,
+            bottom: 9,
+            child: Container(
+              width: 3.5,
+              decoration: BoxDecoration(
+                color: skin.osdAccentColor,
+                borderRadius: BorderRadius.circular(2),
+                boxShadow: [BoxShadow(color: skin.osdAccentColor.withValues(alpha: 0.55), blurRadius: 8)],
+              ),
+            ),
+          ),
+      ],
     );
   }
 
@@ -291,6 +480,7 @@ class NavigationRailItem extends StatelessWidget {
       );
     }
 
+    final skin = _skinSpec();
     final collapsedWidth = _collapsedItemWidth(context);
     const collapsedHeight = collapsedItemHeight;
     final collapsedPillWidth = collapsedWidth < collapsedIndicatorWidth ? collapsedWidth : collapsedIndicatorWidth;
@@ -310,9 +500,12 @@ class NavigationRailItem extends StatelessWidget {
             child: Container(
               width: lerpDouble(collapsedPillWidth, expandedContentWidth, expansion),
               height: lerpDouble(collapsedIndicatorHeight, expandedHeight, expansion),
-              decoration: BoxDecoration(
-                color: _indicatorColor(t, focused: focused, expansion: expansion),
-                borderRadius: BorderRadius.circular(MonoTokens.radiusFull),
+              decoration: _indicatorDecoration(
+                t,
+                focused: focused,
+                expansion: expansion,
+                skin: skin,
+                collapsedLayout: expansion < 0.5,
               ),
             ),
           ),
@@ -324,7 +517,14 @@ class NavigationRailItem extends StatelessWidget {
               height: expandedHeight,
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
-                child: _buildExpandedContent(context, t, labelOpacity: expansion, showLeading: false),
+                child: _buildExpandedContent(
+                  context,
+                  t,
+                  labelOpacity: expansion,
+                  showLeading: false,
+                  focused: focused,
+                  skin: skin,
+                ),
               ),
             ),
           ),
@@ -334,7 +534,9 @@ class NavigationRailItem extends StatelessWidget {
             child: SizedBox(
               width: iconSize,
               height: iconSize,
-              child: Center(child: _leadingIcon(t)),
+              child: Center(
+                child: _leadingIcon(t, focused: focused, collapsedLayout: expansion < 0.5, skin: skin),
+              ),
             ),
           ),
         ],
@@ -458,11 +660,21 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
   static Duration get expandDuration => DevicePerformance.reducedDuration(const Duration(milliseconds: 250));
   static const Curve expandCurve = Curves.easeInOutCubicEmphasized;
 
-  static double collapsedWidthForContext(BuildContext _) => PlatformDetector.isTV() ? tvCollapsedWidth : collapsedWidth;
+  static double collapsedWidthForContext(BuildContext _) {
+    final skin = AppSkinSpec.of(SettingsService.instanceOrNull?.read(SettingsService.appSkin) ?? AppSkin.classic);
+    if (PlatformDetector.isTV()) {
+      return skin.floatingSidebar ? 72.0 : tvCollapsedWidth;
+    }
+    return collapsedWidth;
+  }
 
   /// Edge padding around the item column; collapsed rails center their items
   /// (72px in the 80px desktop strip, 40px in the 48px TV strip).
   static double horizontalPaddingForContext(BuildContext _, {required bool isCollapsed}) {
+    final skin = AppSkinSpec.of(SettingsService.instanceOrNull?.read(SettingsService.appSkin) ?? AppSkin.classic);
+    if (skin.floatingSidebar) {
+      return isCollapsed ? _collapsedHorizontalPadding : 5.0;
+    }
     return isCollapsed ? _collapsedHorizontalPadding : _horizontalPadding;
   }
 
@@ -902,11 +1114,13 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
         SettingsService.instance.listenable(SettingsService.groupLibrariesByServer),
         SettingsService.instance.listenable(SettingsService.showExploreTab),
         SettingsService.instance.listenable(SettingsService.showSearchAtTopOfSidebar),
+        SettingsService.instance.listenable(SettingsService.appSkin),
         SettingsService.instance.listenable(SettingsService.librariesSectionExpanded),
       ]),
       builder: (context, _) {
         final hasExplore = hasExploreSource && SettingsService.instance.read(SettingsService.showExploreTab);
         final searchAtTop = SettingsService.instance.read(SettingsService.showSearchAtTopOfSidebar);
+        final skinSpec = AppSkinSpec.of(SettingsService.instance.read(SettingsService.appSkin));
         // Server grouping: only when multi-server AND the user-facing toggle is on.
         final groupByServerSetting = SettingsService.instance.read(SettingsService.groupLibrariesByServer);
         final showServerHeaders = serverIds.length > 1 && groupByServerSetting;
@@ -944,6 +1158,21 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
           searchAtTop: searchAtTop,
         );
         _debugAssertUniqueFocusOrder(focusOrder);
+        final capsuleRadius = skinSpec.floatingSidebar
+            ? BorderRadius.circular(isCollapsed ? skinSpec.sidebarCollapsedRadius : skinSpec.sidebarExpandedRadius)
+            : (isCollapsed
+                  ? BorderRadius.zero
+                  : BorderRadius.horizontal(
+                      right: Radius.circular(
+                        _isFloatingPanel
+                            ? overlayCornerRadius
+                            : skinSpec.isClassic
+                            ? t.radiusLg
+                            : skinSpec.panelRadius,
+                      ),
+                    ));
+        final effectiveTopPadding = skinSpec.floatingSidebar ? 18.0 : _getTopPadding(context);
+
         return TapRegion(
           onTapOutside: (_) {
             if (_isTouchExpanded) {
@@ -962,40 +1191,66 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
                 duration: expandDuration,
                 curve: expandCurve,
                 width: isCollapsed ? effectiveCollapsedWidth : expandedWidth,
-                clipBehavior: Clip.hardEdge,
+                padding: skinSpec.floatingSidebar ? skinSpec.sidebarMargin : EdgeInsets.zero,
+                clipBehavior: Clip.none,
                 decoration: const BoxDecoration(),
                 child: Stack(
                   children: [
-                    // Rail surface. A docked rail is transparent on TV so the
-                    // full-bleed backdrop continues behind it; content is
-                    // pushed clear of it, never covered. A floating panel
-                    // covers content, so it paints its surface on every
-                    // platform (#2079).
+                    // Rail surface. A docked rail is transparent on TV in Classic
+                    // mode; modern skins paint their rounded floating capsule
+                    // or obsidian dock continuously on TV.
                     Positioned.fill(
                       child: AnimatedOpacity(
-                        opacity: PlatformDetector.isTV() && !_isFloatingPanel ? 0.0 : 1.0,
-                        // Shares the width morph's duration/curve: a shorter
-                        // fade strands a fully grown, fully transparent panel
-                        // over the content part-way through the collapse.
+                        opacity: PlatformDetector.isTV() && !_isFloatingPanel && skinSpec.isClassic ? 0.0 : 1.0,
                         duration: expandDuration,
                         curve: expandCurve,
-                        child: AnimatedContainer(
-                          duration: expandDuration,
-                          curve: expandCurve,
+                        child: Container(
                           decoration: BoxDecoration(
-                            color: t.surface,
-                            // Open rails read as an M3E panel: rounded
-                            // trailing corners, extra-rounded plus an edge
-                            // shadow while floating over content (modal)
-                            // instead of pushing it.
-                            borderRadius: isCollapsed
-                                ? BorderRadius.zero
-                                : BorderRadius.horizontal(
-                                    right: Radius.circular(_isFloatingPanel ? overlayCornerRadius : t.radiusLg),
-                                  ),
-                            boxShadow: _isFloatingPanel
-                                ? [BoxShadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 24)]
+                            borderRadius: capsuleRadius,
+                            boxShadow: (skinSpec.floatingSidebar || _isFloatingPanel)
+                                ? [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(alpha: 0.45),
+                                      blurRadius: 24,
+                                      offset: const Offset(0, 8),
+                                    ),
+                                  ]
                                 : const [],
+                          ),
+                          child: ClipRRect(
+                            borderRadius: capsuleRadius,
+                            child: BackdropFilter(
+                              enabled: skinSpec.glassSidebar && !DevicePerformance.isReduced,
+                              filter: ImageFilter.blur(
+                                sigmaX: skinSpec.sidebarBlurSigma,
+                                sigmaY: skinSpec.sidebarBlurSigma,
+                              ),
+                              child: AnimatedContainer(
+                                duration: expandDuration,
+                                curve: expandCurve,
+                                decoration: BoxDecoration(
+                                  color: skinSpec.sidebarSurfaceEndColor == null
+                                      ? (skinSpec.sidebarSurfaceColor ?? t.surface)
+                                      : null,
+                                  gradient: skinSpec.sidebarSurfaceEndColor != null
+                                      ? LinearGradient(
+                                          begin: Alignment.topCenter,
+                                          end: Alignment.bottomCenter,
+                                          colors: [
+                                            skinSpec.sidebarSurfaceColor ?? t.surface,
+                                            skinSpec.sidebarSurfaceEndColor!,
+                                          ],
+                                        )
+                                      : null,
+                                  borderRadius: capsuleRadius,
+                                  border: skinSpec.sidebarBorderColor != null
+                                      ? (skinSpec.floatingSidebar
+                                            ? Border.all(color: skinSpec.sidebarBorderColor!, width: 1.15)
+                                            : Border(right: BorderSide(color: skinSpec.sidebarBorderColor!, width: 1)))
+                                      : null,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -1008,7 +1263,7 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
                         onKeyEvent: (node, event) => _handleVerticalNavigation(node, event, focusOrder),
                         child: Column(
                           children: [
-                            SizedBox(height: _getTopPadding(context)),
+                            SizedBox(height: effectiveTopPadding),
                             Expanded(
                               child: AnimatedPadding(
                                 padding: .symmetric(horizontal: horizontalPadding),
@@ -1290,6 +1545,20 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
     final allEmpty = visibleRows.isEmpty && hiddenLibraryCount == 0;
     final headerLabelColor = isLibrariesTabSelected ? t.text : t.textMuted;
 
+    MediaLibrary? selectedLibrary;
+    if (isLibrariesTabSelected && widget.selectedLibraryKey != null) {
+      for (final lib in librariesProvider.libraries) {
+        if (lib.globalKey == widget.selectedLibraryKey) {
+          selectedLibrary = lib;
+          break;
+        }
+      }
+    }
+    final collapsedLibraryIcon = selectedLibrary != null
+        ? ContentTypeHelper.getLibraryIcon(selectedLibrary.kind.id)
+        : null;
+    final collapsedHeaderLabel = selectedLibrary?.title ?? Translations.of(context).navigation.libraries;
+
     Widget buildChevron(double opacity) {
       return AppIcon(
         _librariesExpanded ? Symbols.expand_less_rounded : Symbols.expand_more_rounded,
@@ -1307,6 +1576,7 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
         // smaller header type is reserved for the nested sub-headers.
         NavigationRailItem(
           icon: Symbols.video_library_rounded,
+          collapsedIcon: collapsedLibraryIcon,
           label: Text(
             Translations.of(context).navigation.libraries,
             style: TextStyle(fontSize: 14, fontWeight: isLibrariesTabSelected ? FontWeight.w600 : FontWeight.w400),
@@ -1314,7 +1584,7 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
             maxLines: 1,
           ),
           labelColor: headerLabelColor,
-          collapsedLabel: Translations.of(context).navigation.libraries,
+          collapsedLabel: collapsedHeaderLabel,
           trailing: buildChevron(1),
           trailingBuilder: buildChevron,
           isSelected: isLibrariesTabSelected,
@@ -1322,9 +1592,11 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
           onTap: () =>
               unawaited(SettingsService.instance.write(SettingsService.librariesSectionExpanded, !_librariesExpanded)),
           focusNode: _focusTracker.get(_kLibraries),
-          // A selected library owns the highlight; the header only shows it
-          // for the bare Libraries tab.
-          suppressSelectedBackground: widget.isSidebarFocused || widget.selectedLibraryKey != null,
+          // A selected library row owns the highlight while expanded; when the
+          // rail or library list is collapsed, the header represents that
+          // active library and keeps the active indicator visible.
+          suppressSelectedBackground:
+              widget.isSidebarFocused || (!isCollapsed && _librariesExpanded && widget.selectedLibraryKey != null),
           focusAlpha: 0.08,
           selectedFocusAlpha: 0.1,
           onNavigateRight: widget.onNavigateToContent,

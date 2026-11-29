@@ -247,7 +247,10 @@ class TvSpotlightBackground extends StatelessWidget {
       foreground: theme.colorScheme.onSurface,
     );
     final scale = _scale(context);
-    final logoPath = media.clearLogoPath;
+    final showLogo = SettingsService.instanceOrNull == null
+        ? true
+        : context.settingsRead(SettingsService.showClearLogo);
+    final logoPath = showLogo ? media.clearLogoPath : null;
     final logoWidth = math.min(_logoWidth(scale), availableWidth);
     final logoHeight = _logoHeight(scale);
     final width = ClearLogoImage.fallbackWidthFor(logoWidth: logoWidth, available: availableWidth);

@@ -116,15 +116,43 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
 
     final isKeyboardMode = InputModeTracker.isKeyboardMode(context);
     final colorScheme = Theme.of(context).colorScheme;
+    final skin = AppSkinSpec.of(SettingsService.instanceOrNull?.read(SettingsService.appSkin) ?? AppSkin.classic);
 
     // In keyboard/d-pad mode, focused buttons get a prominent style.
     // overlayColor is set to transparent to prevent the Material focus
     // overlay from dimming the background color we set.
-    final focusBg = colorScheme.inverseSurface;
-    final focusFg = colorScheme.onInverseSurface;
-    final tonalBg = colorScheme.secondaryContainer;
-    final idleBg = isTv ? tonalBg.withValues(alpha: 0.38) : tonalBg;
-    final tonalFg = colorScheme.onSecondaryContainer;
+    final Color focusBg;
+    final Color focusFg;
+    final Color idleBg;
+    final BorderSide? idleSide;
+    final OutlinedBorder? defaultSkinnedShape;
+    if (skin.isClassic) {
+      focusBg = colorScheme.inverseSurface;
+      focusFg = colorScheme.onInverseSurface;
+      final tonalBg = colorScheme.secondaryContainer;
+      idleBg = isTv ? tonalBg.withValues(alpha: 0.38) : tonalBg;
+      idleSide = null;
+      defaultSkinnedShape = null;
+    } else {
+      focusBg = skin.osdAccentColor;
+      focusFg = switch (skin.osdButtonStyle) {
+        OsdButtonStyle.neon => Colors.white,
+        OsdButtonStyle.noir => Colors.black,
+        OsdButtonStyle.chroma || OsdButtonStyle.solaris => const Color(0xFF0A161D),
+        OsdButtonStyle.glass || OsdButtonStyle.classic => const Color(0xFF0A0E14),
+      };
+      idleBg = skin.osdSurfaceColor.withValues(alpha: isTv ? 0.72 : 0.85);
+      idleSide = skin.osdBorderColor != null ? BorderSide(color: skin.osdBorderColor!, width: 1.1) : null;
+      defaultSkinnedShape = switch (skin.osdButtonStyle) {
+        OsdButtonStyle.chroma || OsdButtonStyle.solaris => RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(isTv ? 12.0 * tvScale : 12.0),
+        ),
+        OsdButtonStyle.noir => RoundedRectangleBorder(borderRadius: BorderRadius.circular(isTv ? 8.0 * tvScale : 8.0)),
+        OsdButtonStyle.glass || OsdButtonStyle.neon => const StadiumBorder(),
+        OsdButtonStyle.classic => null,
+      };
+    }
+    final tonalFg = skin.isClassic ? colorScheme.onSecondaryContainer : Colors.white;
     final noOverlay = WidgetStateProperty.resolveWith((states) {
       if (states.contains(WidgetState.focused)) return Colors.transparent;
       return null; // default for other states
@@ -136,14 +164,23 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
       bool showFocus = false,
       OutlinedBorder? shape,
     }) {
+      final effectiveShape = shape ?? defaultSkinnedShape;
       if (!isKeyboardMode && !isTv) {
         if (padding != null) {
-          return FilledButton.styleFrom(padding: padding, shape: shape);
+          return FilledButton.styleFrom(
+            padding: padding,
+            shape: effectiveShape,
+            backgroundColor: skin.isClassic ? null : focusBg,
+            foregroundColor: skin.isClassic ? null : focusFg,
+          );
         }
         return IconButton.styleFrom(
           minimumSize: const Size(48, 48),
           maximumSize: const Size(48, 48),
           foregroundColor: foregroundColor,
+          backgroundColor: skin.isClassic ? null : idleBg,
+          side: idleSide,
+          shape: effectiveShape,
         );
       }
 
@@ -157,7 +194,8 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
         overlayColor: noOverlay,
         backgroundColor: WidgetStatePropertyAll(showFocus ? focusBg : idleBg),
         foregroundColor: WidgetStatePropertyAll(showFocus ? focusFg : foregroundColor ?? tonalFg),
-        shape: shape != null ? WidgetStatePropertyAll(shape) : null,
+        side: WidgetStatePropertyAll(showFocus ? BorderSide.none : idleSide),
+        shape: effectiveShape != null ? WidgetStatePropertyAll(effectiveShape) : null,
       );
     }
 

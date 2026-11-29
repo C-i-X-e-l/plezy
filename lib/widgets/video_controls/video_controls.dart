@@ -1521,7 +1521,10 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
                         if (widget.chromeController.contentStripVisible) {
                           return 180.0;
                         }
-                        return isMobile ? 80.0 : 115.0;
+                        if (isMobile) return 80.0;
+                        final activeSkin =
+                            SettingsService.instanceOrNull?.read(SettingsService.appSkin) ?? AppSkin.classic;
+                        return activeSkin == AppSkin.classic ? 115.0 : 156.0;
                       }(),
                       child: AnimatedOpacity(
                         opacity: 1.0,

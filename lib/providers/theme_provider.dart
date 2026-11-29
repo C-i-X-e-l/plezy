@@ -9,6 +9,7 @@ import '../services/native_window_service.dart';
 import '../services/settings_binding_owner.dart';
 import '../services/settings_service.dart' as settings;
 import '../services/supporter/supporter_service.dart';
+import '../theme/app_skin.dart';
 import '../theme/mono_theme.dart';
 import '../utils/app_logger.dart';
 
@@ -21,6 +22,7 @@ class ThemeProvider extends ChangeNotifier with DisposableChangeNotifierMixin, W
   late final SettingsBindingOwner _settingsBinding;
   settings.ThemeMode _storedMode = settings.ThemeMode.system;
   MonoPalette? _customPalette;
+  AppSkin _appSkin = settings.SettingsService.appSkin.resolvedDefault;
   late ThemeChoice _choice;
   late Brightness _systemBrightness;
   bool? _windowChromeDark;
@@ -37,13 +39,17 @@ class ThemeProvider extends ChangeNotifier with DisposableChangeNotifierMixin, W
     _choice = _resolve();
     _supporter.addListener(_apply);
     _settingsBinding = SettingsBindingOwner(
-      prefs: [settings.SettingsService.themeMode, settings.SettingsService.customThemePalette],
+      prefs: [
+        settings.SettingsService.themeMode,
+        settings.SettingsService.customThemePalette,
+        settings.SettingsService.appSkin,
+      ],
       onRefresh: (service) {
-        final previous = (_storedMode, _customPalette);
+        final previous = (_storedMode, _customPalette, _appSkin);
         _readStored(service);
         // A stored change that paints the same still changes what the picker
         // shows (the saved-but-locked marker, the Custom swatch).
-        _apply(pushSplash: true, forceNotify: (_storedMode, _customPalette) != previous);
+        _apply(pushSplash: true, forceNotify: (_storedMode, _customPalette, _appSkin) != previous);
       },
     );
     unawaited(_settingsBinding.bind());
@@ -71,7 +77,14 @@ class ThemeProvider extends ChangeNotifier with DisposableChangeNotifierMixin, W
   void _readStored(settings.SettingsService service) {
     _storedMode = service.read(settings.SettingsService.themeMode);
     _customPalette = service.read(settings.SettingsService.customThemePalette);
+    _appSkin = service.read(settings.SettingsService.appSkin);
   }
+
+  AppSkin get appSkin => _appSkin;
+
+  AppSkinSpec get skinSpec => AppSkinSpec.of(_appSkin);
+
+  MonoPalette? get _effectivePalette => skinSpec.palette ?? _choice.palette;
 
   ThemeChoice _resolve() => resolve(_storedMode, _customPalette, unlocked: _supporter.isUnlocked);
 
@@ -94,7 +107,7 @@ class ThemeProvider extends ChangeNotifier with DisposableChangeNotifierMixin, W
 
   /// The palette on screen right now, with System resolved against the
   /// platform brightness.
-  MonoPalette get activePalette => _choice.palette ?? (isDarkMode ? MonoPalette.dark : MonoPalette.light);
+  MonoPalette get activePalette => _effectivePalette ?? (isDarkMode ? MonoPalette.dark : MonoPalette.light);
 
   /// The saved Custom palette, whether or not Custom is selected or unlocked.
   MonoPalette? get customPalette => _customPalette;
@@ -149,8 +162,8 @@ class ThemeProvider extends ChangeNotifier with DisposableChangeNotifierMixin, W
   ///
   /// Static, like [darkThemeFor], so the pre-provider startup frame resolves
   /// the same theme this provider will settle on (#1833).
-  static ThemeData lightThemeFor(MonoPalette? palette) =>
-      monoTheme(palette?.brightness == Brightness.light ? palette! : MonoPalette.light);
+  static ThemeData lightThemeFor(MonoPalette? palette, {double radiusSm = 8}) =>
+      monoTheme(palette?.brightness == Brightness.light ? palette! : MonoPalette.light, radiusSm: radiusSm);
 
   /// Dark-slot theme for [palette]: the palette itself when it is dark,
   /// otherwise Dark (the System theme's dark half).
@@ -158,8 +171,8 @@ class ThemeProvider extends ChangeNotifier with DisposableChangeNotifierMixin, W
   /// Static so the pre-provider startup frame can resolve the same theme this
   /// provider will settle on, instead of guessing from platform brightness
   /// and flashing when the two disagree (#1833).
-  static ThemeData darkThemeFor(MonoPalette? palette) =>
-      monoTheme(palette?.brightness == Brightness.dark ? palette! : MonoPalette.dark);
+  static ThemeData darkThemeFor(MonoPalette? palette, {double radiusSm = 8}) =>
+      monoTheme(palette?.brightness == Brightness.dark ? palette! : MonoPalette.dark, radiusSm: radiusSm);
 
   /// Material equivalent of [palette]: system for System (null), otherwise
   /// the palette's brightness.
@@ -169,16 +182,16 @@ class ThemeProvider extends ChangeNotifier with DisposableChangeNotifierMixin, W
     Brightness.dark => ThemeMode.dark,
   };
 
-  ThemeData get lightTheme => lightThemeFor(_choice.palette);
-  ThemeData get darkTheme => darkThemeFor(_choice.palette);
+  ThemeData get lightTheme => lightThemeFor(_effectivePalette, radiusSm: skinSpec.cardRadius);
+  ThemeData get darkTheme => darkThemeFor(_effectivePalette, radiusSm: skinSpec.cardRadius);
 
-  ThemeMode get materialThemeMode => materialThemeModeFor(_choice.palette);
+  ThemeMode get materialThemeMode => materialThemeModeFor(_effectivePalette);
 
   /// Whether [palette] resolves to a dark theme when the platform reports [platformBrightness].
   static bool isDarkFor(MonoPalette? palette, Brightness platformBrightness) =>
       (palette?.brightness ?? platformBrightness) == Brightness.dark;
 
-  bool get isDarkMode => isDarkFor(_choice.palette, _systemBrightness);
+  bool get isDarkMode => isDarkFor(_effectivePalette, _systemBrightness);
 
   /// Themes the native window frame, which Flutter does not paint, to match the app.
   ///

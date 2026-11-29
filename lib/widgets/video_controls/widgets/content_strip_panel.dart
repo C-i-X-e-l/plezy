@@ -1,5 +1,10 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 
+import '../../../services/device_performance.dart';
+import '../../../services/settings_service.dart';
+import '../../../theme/app_skin.dart';
 import '../../app_icon.dart';
 
 /// Gradient scrim that hosts the content strip once it is on screen.
@@ -16,23 +21,72 @@ class ContentStripPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: padding,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Colors.transparent, Colors.black.withValues(alpha: 0.65), Colors.black.withValues(alpha: 0.7)],
-          stops: const [0.0, 0.42, 1.0],
+    final skin = AppSkinSpec.of(SettingsService.instanceOrNull?.read(SettingsService.appSkin) ?? AppSkin.classic);
+    if (skin.isClassic) {
+      return Container(
+        padding: padding,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Colors.transparent, Colors.black.withValues(alpha: 0.65), Colors.black.withValues(alpha: 0.7)],
+            stops: const [0.0, 0.42, 1.0],
+          ),
         ),
+        child: Column(
+          mainAxisSize: .min,
+          children: [
+            AppIcon(chevron, color: Colors.white38, size: 20),
+            const SizedBox(height: 4),
+            child,
+          ],
+        ),
+      );
+    }
+
+    final radius = BorderRadius.circular(skin.osdPanelRadius);
+    final useBlur = skin.blurOsd && !DevicePerformance.isReduced;
+    final body = Column(
+      mainAxisSize: .min,
+      children: [
+        AppIcon(chevron, color: skin.osdAccentColor.withValues(alpha: 0.78), size: 20),
+        const SizedBox(height: 6),
+        child,
+      ],
+    );
+    final panel = Container(
+      padding: skin.floatingOsd ? const EdgeInsets.fromLTRB(12, 10, 12, 12) : padding,
+      decoration: BoxDecoration(
+        color: skin.osdSurfaceEndColor == null ? skin.osdSurfaceColor : null,
+        gradient: skin.osdSurfaceEndColor != null
+            ? LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [skin.osdSurfaceColor, skin.osdSurfaceEndColor!],
+              )
+            : null,
+        borderRadius: skin.floatingOsd ? radius : null,
+        border: skin.floatingOsd
+            ? (skin.osdBorderColor != null ? Border.all(color: skin.osdBorderColor!, width: 1.15) : null)
+            : (skin.osdBorderColor != null ? Border(top: BorderSide(color: skin.osdBorderColor!, width: 1)) : null),
+        boxShadow: skin.floatingOsd
+            ? [BoxShadow(color: Colors.black.withValues(alpha: 0.50), blurRadius: 28, offset: const Offset(0, 10))]
+            : null,
       ),
-      child: Column(
-        mainAxisSize: .min,
-        children: [
-          AppIcon(chevron, color: Colors.white38, size: 20),
-          const SizedBox(height: 4),
-          child,
-        ],
+      child: body,
+    );
+
+    if (!skin.floatingOsd) return panel;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 14),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: useBlur
+            ? BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: skin.osdBlurSigma, sigmaY: skin.osdBlurSigma),
+                child: panel,
+              )
+            : panel,
       ),
     );
   }

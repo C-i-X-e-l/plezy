@@ -37,6 +37,8 @@ import '../models/audio_channel_limit.dart';
 import '../models/audio_quality_preset.dart';
 import '../models/transcode_quality_preset.dart';
 import '../navigation/navigation_tabs.dart';
+import '../theme/app_skin.dart';
+export '../theme/app_skin.dart' show AppSkin, OverlayCoverArtSize;
 import '../utils/platform_detector.dart';
 import 'trackers/tracker_constants.dart';
 import '../profiles/profile.dart';
@@ -877,6 +879,13 @@ class SettingsService extends BaseSharedPreferencesService {
   static const showExploreTab = BoolPref('show_explore_tab', defaultValue: true);
   static const alwaysKeepSidebarOpen = BoolPref('always_keep_sidebar_open');
   static const showSearchAtTopOfSidebar = BoolPref('show_search_at_top_of_sidebar', defaultValue: true);
+  static const appSkin = EnumPref<AppSkin>('app_skin', values: AppSkin.values, defaultValue: AppSkin.solaris);
+  static const overlayCoverArtSize = EnumPref<OverlayCoverArtSize>(
+    'overlay_cover_art_size',
+    values: OverlayCoverArtSize.values,
+    defaultValue: OverlayCoverArtSize.medium,
+  );
+  static const showClearLogo = BoolPref('show_clear_logo', defaultValue: true);
 
   /// Sidebar Libraries section expansion. Persisted so a collapsed section
   /// stays collapsed across launches instead of springing back open (#1896).
@@ -1544,6 +1553,9 @@ class SettingsService extends BaseSharedPreferencesService {
     showExploreTab,
     alwaysKeepSidebarOpen,
     showSearchAtTopOfSidebar,
+    appSkin,
+    overlayCoverArtSize,
+    showClearLogo,
     librariesSectionExpanded,
     showUnwatchedCount,
     showWatchedIndicators,

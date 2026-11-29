@@ -25,6 +25,8 @@ class FocusGlowOverlay extends StatefulWidget {
     required this.isFocused,
     required this.borderRadius,
     required this.color,
+    this.secondaryColor,
+    this.useSkinIntensity = false,
     required this.child,
     this.glowSize,
   });
@@ -38,6 +40,13 @@ class FocusGlowOverlay extends StatefulWidget {
   /// Glow colour, resolved from the card's theme at the call site (the overlay
   /// builds in the root Overlay's context, which may not carry a nested theme).
   final Color color;
+
+  /// Optional secondary glow colour for dual-tone gradient skins (e.g. Neon Horizon).
+  final Color? secondaryColor;
+
+  /// When true (modern skins), uses the richer multi-layer skin halo and does
+  /// not require the legacy Focus Glow toggle to be manually enabled.
+  final bool useSkinIntensity;
 
   /// Explicit card size. When null, falls back to [LayerLink.leaderSize] (one
   /// frame late on first show, hidden under the opacity-0 fade-in).
@@ -66,7 +75,11 @@ class _FocusGlowOverlayState extends State<FocusGlowOverlay> {
   /// Glow is skipped on the reduced effects tier (blurred shadows + fade
   /// saveLayer are too expensive on weak GPUs) and when the user turned the
   /// Focus Glow setting off (#1278). The crisp focus border remains.
-  static bool get _disabled => DevicePerformance.isReduced || !SettingsService.instance.read(SettingsService.focusGlow);
+  bool get _disabled {
+    if (DevicePerformance.isReduced) return true;
+    if (widget.useSkinIntensity) return false;
+    return !(SettingsService.instanceOrNull?.read(SettingsService.focusGlow) ?? false);
+  }
 
   @override
   void initState() {
@@ -156,7 +169,9 @@ class _FocusGlowOverlayState extends State<FocusGlowOverlay> {
                       painter: _FocusGlowPainter(
                         rect: Offset(extent, extent) & size,
                         borderRadius: widget.borderRadius,
-                        shadows: FocusTheme.focusGlowShadows(widget.color),
+                        shadows: widget.useSkinIntensity
+                            ? FocusTheme.skinFocusGlowShadows(widget.color, widget.secondaryColor)
+                            : FocusTheme.focusGlowShadows(widget.color),
                       ),
                     ),
             ),

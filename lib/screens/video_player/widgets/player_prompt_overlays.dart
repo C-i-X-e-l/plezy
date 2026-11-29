@@ -13,10 +13,12 @@ import '../../../media/ids.dart';
 import '../../../media/media_item.dart';
 import '../../../media/media_item_types.dart';
 import '../../../providers/playback_state_provider.dart';
+import '../../../services/device_performance.dart';
 import '../../../services/download_artwork_service.dart';
 import '../../../services/download_storage_service.dart';
 import '../../../services/pip_service.dart';
 import '../../../services/settings_service.dart';
+import '../../../theme/app_skin.dart';
 import '../../../utils/platform_detector.dart';
 import '../../../utils/provider_extensions.dart';
 import '../../../watch_together/providers/watch_together_provider.dart';
@@ -25,6 +27,89 @@ import '../../../widgets/app_icon.dart';
 import '../../../widgets/optimized_media_image.dart';
 import '../../../widgets/settings_builder.dart';
 import '../../../widgets/video_controls/player_chrome_controller.dart';
+
+AppSkinSpec _activePromptSkin() =>
+    AppSkinSpec.of(SettingsService.instanceOrNull?.read(SettingsService.appSkin) ?? AppSkin.classic);
+
+double _promptButtonRadius(AppSkinSpec skin) => switch (skin.osdButtonStyle) {
+  OsdButtonStyle.chroma || OsdButtonStyle.solaris => 12.0,
+  OsdButtonStyle.noir => 8.0,
+  OsdButtonStyle.glass || OsdButtonStyle.neon => 999.0,
+  OsdButtonStyle.classic => 20.0,
+};
+
+({List<Color>? gradient, Color background, Color foreground, List<BoxShadow> shadow}) _promptPrimaryColors(
+  AppSkinSpec skin,
+) => switch (skin.osdButtonStyle) {
+  OsdButtonStyle.classic => (gradient: null, background: Colors.white, foreground: Colors.black, shadow: const []),
+  OsdButtonStyle.glass => (
+    gradient: null,
+    background: Colors.white.withValues(alpha: 0.94),
+    foreground: const Color(0xFF0A0E14),
+    shadow: [BoxShadow(color: Colors.white.withValues(alpha: 0.36), blurRadius: 14)],
+  ),
+  OsdButtonStyle.noir => (
+    gradient: null,
+    background: skin.osdAccentColor,
+    foreground: Colors.black,
+    shadow: [BoxShadow(color: skin.osdAccentColor.withValues(alpha: 0.42), blurRadius: 14)],
+  ),
+  OsdButtonStyle.neon => (
+    gradient: const [Color(0xFFFF7A45), Color(0xFFFF2F7A)],
+    background: Colors.transparent,
+    foreground: Colors.white,
+    shadow: [BoxShadow(color: const Color(0xFFFF3D6E).withValues(alpha: 0.50), blurRadius: 16)],
+  ),
+  OsdButtonStyle.chroma => (
+    gradient: null,
+    background: skin.osdAccentColor,
+    foreground: const Color(0xFF0A161D),
+    shadow: [BoxShadow(color: skin.osdAccentColor.withValues(alpha: 0.42), blurRadius: 14)],
+  ),
+  OsdButtonStyle.solaris => (
+    gradient: const [Color(0xFF4DD0C5), Color(0xFFFFB74D)],
+    background: Colors.transparent,
+    foreground: const Color(0xFF0A161D),
+    shadow: [
+      BoxShadow(color: const Color(0xFFFFB74D).withValues(alpha: 0.42), blurRadius: 14),
+      BoxShadow(color: const Color(0xFF4DD0C5).withValues(alpha: 0.30), blurRadius: 12),
+    ],
+  ),
+};
+
+Widget _buildSkinnedPrimaryPromptButton({
+  required AppSkinSpec skin,
+  required VoidCallback onPressed,
+  required Widget child,
+}) {
+  final style = _promptPrimaryColors(skin);
+  final radius = _promptButtonRadius(skin);
+  final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius));
+  final button = FilledButton(
+    onPressed: onPressed,
+    style: FilledButton.styleFrom(
+      backgroundColor: style.gradient != null ? Colors.transparent : style.background,
+      shadowColor: Colors.transparent,
+      foregroundColor: style.foreground,
+      shape: shape,
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      textStyle: const TextStyle(fontWeight: FontWeight.w700),
+    ),
+    child: child,
+  );
+  if (skin.isClassic) return button;
+  return DecoratedBox(
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(radius),
+      color: style.gradient == null ? style.background : null,
+      gradient: style.gradient != null
+          ? LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: style.gradient!)
+          : null,
+      boxShadow: style.shadow,
+    ),
+    child: button,
+  );
+}
 
 class VideoPlayerMacPipPlaceholder extends StatelessWidget {
   const VideoPlayerMacPipPlaceholder({super.key});
@@ -72,8 +157,9 @@ class PlayerLoadingIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final skin = _activePromptSkin();
     return CircularProgressIndicator(
-      color: Colors.white,
+      color: skin.isClassic ? Colors.white : skin.osdAccentColor,
       strokeWidth: strokeWidth,
       semanticsLabel: t.videoControls.loadingVideo,
     );
@@ -105,12 +191,28 @@ class VideoPlayerBufferingOverlay extends StatelessWidget {
               valueListenable: hasFirstFrame,
               builder: (context, hasFrame, child) {
                 if ((!buffering && hasFrame) || isExiting.value) return const SizedBox.shrink();
+                final skin = _activePromptSkin();
+                final isSquircle =
+                    skin.osdButtonStyle == OsdButtonStyle.chroma || skin.osdButtonStyle == OsdButtonStyle.solaris;
+                final radius = BorderRadius.circular(isSquircle ? 20 : 999);
                 return Positioned.fill(
                   child: IgnorePointer(
                     child: Center(
                       child: Container(
                         padding: const EdgeInsets.all(20),
-                        decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.5), shape: BoxShape.circle),
+                        decoration: skin.isClassic
+                            ? BoxDecoration(color: Colors.black.withValues(alpha: 0.5), shape: BoxShape.circle)
+                            : BoxDecoration(
+                                color: skin.osdSurfaceColor,
+                                borderRadius: radius,
+                                border: skin.osdBorderColor != null
+                                    ? Border.all(color: skin.osdBorderColor!, width: 1.2)
+                                    : null,
+                                boxShadow: [
+                                  BoxShadow(color: Colors.black.withValues(alpha: 0.45), blurRadius: 18),
+                                  BoxShadow(color: skin.focusGlowPrimary.withValues(alpha: 0.20), blurRadius: 14),
+                                ],
+                              ),
                         child: const PlayerLoadingIndicator(strokeWidth: 3),
                       ),
                     ),
@@ -263,15 +365,18 @@ class _WatchPlayBlockedPromptState extends State<_WatchPlayBlockedPrompt> {
                   onNavigateUp: () {},
                   onNavigateDown: () {},
                   useBackgroundFocus: true,
-                  child: FilledButton.icon(
+                  child: _buildSkinnedPrimaryPromptButton(
+                    skin: _activePromptSkin(),
                     onPressed: _play,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: Colors.black,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Row(
+                      mainAxisAlignment: .center,
+                      mainAxisSize: .min,
+                      children: [
+                        const AppIcon(Symbols.play_arrow_rounded, fill: 1, size: 18),
+                        const SizedBox(width: 8),
+                        Text(t.common.play),
+                      ],
                     ),
-                    icon: const AppIcon(Symbols.play_arrow_rounded, fill: 1),
-                    label: Text(t.common.play),
                   ),
                 ),
               ),
@@ -412,6 +517,8 @@ class _PlayNextEpisodeHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final skin = _activePromptSkin();
+    final overlineColor = skin.isClassic ? Colors.white.withValues(alpha: 0.7) : skin.osdAccentColor;
     return Row(
       children: [
         Expanded(
@@ -425,11 +532,16 @@ class _PlayNextEpisodeHeader extends StatelessWidget {
                     children: [
                       Text(
                         t.videoControls.nextEpisode,
-                        style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 12, fontWeight: .w500),
+                        style: TextStyle(
+                          color: overlineColor,
+                          fontSize: 12,
+                          fontWeight: skin.isClassic ? FontWeight.w500 : FontWeight.w700,
+                          letterSpacing: skin.isClassic ? 0.0 : 0.3,
+                        ),
                       ),
                       if (isShuffleActive) ...[
                         const SizedBox(width: 4),
-                        AppIcon(Symbols.shuffle_rounded, fill: 1, size: 12, color: Colors.white.withValues(alpha: 0.7)),
+                        AppIcon(Symbols.shuffle_rounded, fill: 1, size: 12, color: overlineColor),
                       ],
                     ],
                   );
@@ -578,6 +690,8 @@ class _VideoPlayerPromptActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final skin = _activePromptSkin();
+    final buttonRadius = _promptButtonRadius(skin);
     return Row(
       children: [
         Expanded(
@@ -592,7 +706,16 @@ class _VideoPlayerPromptActions extends StatelessWidget {
               onPressed: onCancel,
               style: OutlinedButton.styleFrom(
                 foregroundColor: Colors.white,
-                side: BorderSide(color: Colors.white.withValues(alpha: 0.5)),
+                backgroundColor: skin.isClassic ? null : Colors.white.withValues(alpha: 0.07),
+                side: BorderSide(
+                  color: skin.isClassic
+                      ? Colors.white.withValues(alpha: 0.5)
+                      : (skin.osdBorderColor ?? Colors.white.withValues(alpha: 0.35)),
+                  width: skin.isClassic ? 1.0 : 1.1,
+                ),
+                shape: skin.isClassic
+                    ? null
+                    : RoundedRectangleBorder(borderRadius: BorderRadius.circular(buttonRadius)),
                 padding: const EdgeInsets.symmetric(vertical: 12),
               ),
               child: Text(cancelLabel),
@@ -609,13 +732,9 @@ class _VideoPlayerPromptActions extends StatelessWidget {
             onNavigateUp: () {},
             onNavigateDown: () {},
             useBackgroundFocus: true,
-            child: FilledButton(
+            child: _buildSkinnedPrimaryPromptButton(
+              skin: skin,
               onPressed: onConfirm,
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: Colors.black,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-              ),
               child: Row(mainAxisAlignment: .center, children: confirmChildren),
             ),
           ),
@@ -633,6 +752,7 @@ class _VideoPlayerPromptPosition extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final skin = _activePromptSkin();
     return ValueListenableBuilder<bool>(
       valueListenable: chromeController,
       builder: (context, controlsShown, child) {
@@ -640,7 +760,7 @@ class _VideoPlayerPromptPosition extends StatelessWidget {
           duration: const Duration(milliseconds: 200),
           curve: Curves.easeInOut,
           right: 24,
-          bottom: controlsShown ? 100 : 24,
+          bottom: controlsShown ? (skin.isClassic ? 100 : 156) : 24,
           child: child!,
         );
       },
@@ -658,40 +778,119 @@ class _VideoPlayerPromptCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final skin = _activePromptSkin();
     final backdrop = this.backdrop;
     final content = Padding(padding: const EdgeInsets.all(16), child: child);
-    final decoration = BoxDecoration(
-      color: Colors.black.withValues(alpha: 0.9),
-      borderRadius: const BorderRadius.all(Radius.circular(12)),
-    );
-    if (backdrop == null) {
-      return Container(width: 320, decoration: decoration, child: content);
-    }
-    return Container(
-      width: 320,
-      clipBehavior: Clip.antiAlias,
-      decoration: decoration,
-      child: Stack(
-        children: [
-          Positioned.fill(child: backdrop),
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  stops: const [0.0, 0.35, 0.78],
-                  colors: [
-                    Colors.black.withValues(alpha: 0.05),
-                    Colors.black.withValues(alpha: 0.25),
-                    Colors.black.withValues(alpha: 0.92),
-                  ],
+    final radius = BorderRadius.circular(skin.isClassic ? 12 : skin.panelRadius);
+    final surfaceBase = skin.isClassic
+        ? Colors.black.withValues(alpha: 0.9)
+        : Color.alphaBlend(skin.osdSurfaceColor, Colors.black);
+    final surfaceEnd = skin.isClassic
+        ? null
+        : (skin.osdSurfaceEndColor != null ? Color.alphaBlend(skin.osdSurfaceEndColor!, Colors.black) : null);
+
+    if (skin.isClassic) {
+      final decoration = BoxDecoration(color: surfaceBase, borderRadius: radius);
+      if (backdrop == null) {
+        return Container(width: 320, decoration: decoration, child: content);
+      }
+      return Container(
+        width: 320,
+        clipBehavior: Clip.antiAlias,
+        decoration: decoration,
+        child: Stack(
+          children: [
+            Positioned.fill(child: backdrop),
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    stops: const [0.0, 0.35, 0.78],
+                    colors: [
+                      Colors.black.withValues(alpha: 0.05),
+                      Colors.black.withValues(alpha: 0.25),
+                      Colors.black.withValues(alpha: 0.92),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-          content,
+            content,
+          ],
+        ),
+      );
+    }
+
+    final useBlur = skin.blurOsd && !DevicePerformance.isReduced && backdrop == null;
+    final inner = Container(
+      width: 320,
+      decoration: BoxDecoration(
+        color: surfaceEnd == null ? skin.osdSurfaceColor : null,
+        gradient: surfaceEnd != null
+            ? LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [skin.osdSurfaceColor, skin.osdSurfaceEndColor!],
+              )
+            : null,
+        borderRadius: radius,
+        border: skin.osdBorderColor != null ? Border.all(color: skin.osdBorderColor!, width: 1.2) : null,
+      ),
+      child: backdrop == null
+          ? content
+          : Stack(
+              children: [
+                Positioned.fill(child: backdrop),
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        stops: const [0.0, 0.34, 0.76],
+                        colors: [
+                          surfaceBase.withValues(alpha: 0.08),
+                          surfaceBase.withValues(alpha: 0.38),
+                          (surfaceEnd ?? surfaceBase).withValues(alpha: 0.96),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                content,
+                if (skin.osdBorderColor != null)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: radius,
+                          border: Border.all(color: skin.osdBorderColor!, width: 1.2),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+    );
+
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: [
+          BoxShadow(color: Colors.black.withValues(alpha: 0.54), blurRadius: 24, offset: const Offset(0, 10)),
+          BoxShadow(color: skin.focusGlowPrimary.withValues(alpha: 0.16), blurRadius: 18),
         ],
+      ),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: useBlur
+            ? BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: skin.osdBlurSigma, sigmaY: skin.osdBlurSigma),
+                child: inner,
+              )
+            : inner,
       ),
     );
   }

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../services/settings_service.dart';
+import '../theme/app_skin.dart';
 import 'card_focus_scope.dart';
 import 'focus_glow_overlay.dart';
 import 'focus_theme.dart';
@@ -28,9 +30,10 @@ Widget buildFocusChrome(
   Size? glowSize,
   required Widget child,
 }) {
+  final skin = AppSkinSpec.of(SettingsService.instanceOrNull?.read(SettingsService.appSkin) ?? AppSkin.classic);
   Widget card;
   if (delegateFocusBorder) {
-    card = CardFocusScope(showFocus: showFocus, child: child);
+    card = CardFocusScope(showFocus: showFocus, showGlow: showGlow ?? showFocus, child: child);
   } else {
     final decoration = useBackgroundFocus
         ? FocusTheme.focusBackgroundDecoration(
@@ -51,10 +54,11 @@ Widget buildFocusChrome(
   }
 
   // Glow (full-bleed cards) renders in an overlay above siblings so it stays
-  // symmetric; the in-card decoration only carries the border. [showGlow] lets
-  // callers hold back just the glow (e.g. while a viewport scroll animates)
-  // without touching the border or scale chrome.
-  if (useFocusGlow) {
+  // symmetric; the in-card decoration only carries the border. When a modern
+  // skin delegates its focus border to CardFocusBorder, CardFocusBorder owns
+  // the poster-aligned glow so we don't double-paint a second halo here.
+  final delegateGlowToCard = delegateFocusBorder && !skin.isClassic;
+  if (useFocusGlow && !delegateGlowToCard) {
     card = FocusGlowOverlay(
       isFocused: showGlow ?? showFocus,
       borderRadius: borderRadius,

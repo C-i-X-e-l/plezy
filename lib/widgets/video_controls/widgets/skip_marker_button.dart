@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show KeyDownEvent, LogicalKeyboardKey;
 import 'package:material_symbols_icons/symbols.dart';
@@ -6,6 +8,9 @@ import '../../../focus/focus_theme.dart';
 import '../../../focus/focusable_wrapper.dart';
 import '../../../i18n/strings.g.dart';
 import '../../../media/media_source_info.dart';
+import '../../../services/device_performance.dart';
+import '../../../services/settings_service.dart';
+import '../../../theme/app_skin.dart';
 import '../../../theme/mono_tokens.dart';
 import '../../app_icon.dart';
 
@@ -59,33 +64,25 @@ class SkipMarkerButton extends StatelessWidget {
         ? '$baseButtonText ($remainingSeconds)'
         : baseButtonText;
     final buttonIcon = showNextEpisode ? Symbols.skip_next_rounded : Symbols.fast_forward_rounded;
+    final skin = AppSkinSpec.of(SettingsService.instanceOrNull?.read(SettingsService.appSkin) ?? AppSkin.classic);
+    final double cornerRadius = switch (skin.osdButtonStyle) {
+      OsdButtonStyle.classic => tokens(context).radiusSm,
+      OsdButtonStyle.chroma || OsdButtonStyle.solaris => 12.0,
+      OsdButtonStyle.noir => 8.0,
+      OsdButtonStyle.glass || OsdButtonStyle.neon => 999.0,
+    };
+    final borderRadius = BorderRadius.circular(cornerRadius);
+    final useBlur = !skin.isClassic && skin.blurOsd && !DevicePerformance.isReduced;
+    final clampedProgress = autoSkipProgress.clamp(0.0, 1.0);
 
-    return FocusableWrapper(
-      focusNode: focusNode,
-      onSelect: _activate,
-      borderRadius: tokens(context).radiusSm,
-      useBackgroundFocus: true,
-      focusColor: FocusTheme.onMediaFocusFill,
-      autoScroll: false,
-      onKeyEvent: (node, event) {
-        if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.arrowDown) {
-          onFocusDown();
-          return KeyEventResult.handled;
-        }
-        return KeyEventResult.ignored;
-      },
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: _activate,
-          borderRadius: BorderRadius.circular(tokens(context).radiusSm),
-          child: Stack(
+    final Widget pillContent = skin.isClassic
+        ? Stack(
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.9),
-                  borderRadius: BorderRadius.circular(tokens(context).radiusSm),
+                  borderRadius: borderRadius,
                   boxShadow: [
                     BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 8, offset: const Offset(0, 2)),
                   ],
@@ -105,20 +102,20 @@ class SkipMarkerButton extends StatelessWidget {
               if (isAutoSkipActive && shouldShowAutoSkip)
                 Positioned.fill(
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(tokens(context).radiusSm),
+                    borderRadius: borderRadius,
                     child: Row(
                       children: [
                         Expanded(
-                          flex: (autoSkipProgress * 100).round(),
+                          flex: (clampedProgress * 100).round(),
                           child: Container(
                             decoration: BoxDecoration(
                               color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
-                              borderRadius: BorderRadius.circular(tokens(context).radiusSm),
+                              borderRadius: borderRadius,
                             ),
                           ),
                         ),
                         Expanded(
-                          flex: ((1.0 - autoSkipProgress) * 100).round(),
+                          flex: ((1.0 - clampedProgress) * 100).round(),
                           child: Container(decoration: const BoxDecoration(color: Colors.transparent)),
                         ),
                       ],
@@ -126,8 +123,107 @@ class SkipMarkerButton extends StatelessWidget {
                   ),
                 ),
             ],
-          ),
-        ),
+          )
+        : Container(
+            decoration: BoxDecoration(
+              borderRadius: borderRadius,
+              boxShadow: [
+                BoxShadow(color: Colors.black.withValues(alpha: 0.48), blurRadius: 18, offset: const Offset(0, 6)),
+                BoxShadow(color: skin.focusGlowPrimary.withValues(alpha: 0.20), blurRadius: 14),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: borderRadius,
+              child: BackdropFilter(
+                enabled: useBlur,
+                filter: ImageFilter.blur(sigmaX: skin.osdBlurSigma, sigmaY: skin.osdBlurSigma),
+                child: Stack(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                      decoration: BoxDecoration(
+                        color: skin.osdSurfaceEndColor == null ? skin.osdSurfaceColor : null,
+                        gradient: skin.osdSurfaceEndColor != null
+                            ? LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [skin.osdSurfaceColor, skin.osdSurfaceEndColor!],
+                              )
+                            : null,
+                        borderRadius: borderRadius,
+                        border: Border.all(
+                          color: skin.osdBorderColor ?? skin.osdAccentColor.withValues(alpha: 0.55),
+                          width: 1.25,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: .min,
+                        children: [
+                          Text(
+                            buttonText,
+                            style: const TextStyle(color: Colors.white, fontSize: 15.5, fontWeight: .w600),
+                          ),
+                          const SizedBox(width: 8),
+                          AppIcon(buttonIcon, fill: 1, color: skin.osdAccentColor, size: 20),
+                        ],
+                      ),
+                    ),
+                    if (isAutoSkipActive && shouldShowAutoSkip)
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: Stack(
+                            children: [
+                              FractionallySizedBox(
+                                widthFactor: clampedProgress,
+                                heightFactor: 1.0,
+                                alignment: Alignment.centerLeft,
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      colors: [for (final c in skin.timelineGradientColors) c.withValues(alpha: 0.28)],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              Align(
+                                alignment: Alignment.bottomLeft,
+                                child: FractionallySizedBox(
+                                  widthFactor: clampedProgress,
+                                  child: Container(
+                                    height: 3,
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(colors: skin.timelineGradientColors),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          );
+
+    return FocusableWrapper(
+      focusNode: focusNode,
+      onSelect: _activate,
+      borderRadius: cornerRadius.clamp(0.0, 28.0),
+      useBackgroundFocus: true,
+      focusColor: skin.isClassic ? FocusTheme.onMediaFocusFill : skin.osdAccentColor.withValues(alpha: 0.24),
+      autoScroll: false,
+      onKeyEvent: (node, event) {
+        if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.arrowDown) {
+          onFocusDown();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(onTap: _activate, borderRadius: borderRadius, child: pillContent),
       ),
     );
   }

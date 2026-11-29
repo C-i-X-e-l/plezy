@@ -10,6 +10,7 @@ import '../../providers/theme_provider.dart';
 import '../../services/settings_service.dart' hide ThemeMode;
 import '../../focus/focusable_slider.dart';
 import '../../services/device_performance.dart';
+import '../../utils/dialogs.dart';
 import '../../utils/platform_detector.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/overlay_sheet.dart';
@@ -43,6 +44,14 @@ class AppearanceSettingsScreen extends StatelessWidget {
           title: t.settings.display,
           children: [
             _themeSelector(),
+            _skinSelector(),
+            _overlayCoverArtSelector(),
+            SettingSwitchTile(
+              pref: SettingsService.showClearLogo,
+              icon: Symbols.title_rounded,
+              title: t.settings.showLogo,
+              subtitle: t.settings.showLogoDescription,
+            ),
             if (AppIconSetting.isShown(context)) const AppIconSetting(),
             if (PlatformDetector.isAutomotive()) _displayScaleSelector(),
             if (Platform.isAndroid) _visualEffectsSelector(context),
@@ -217,6 +226,35 @@ class AppearanceSettingsScreen extends StatelessWidget {
       },
     );
   }
+
+  String _skinLabel(AppSkin skin) => switch (skin) {
+    AppSkin.classic => t.settings.skinClassic,
+    AppSkin.liquidGlass => t.settings.skinLiquidGlass,
+    AppSkin.cinemaNoir => t.settings.skinCinemaNoir,
+    AppSkin.neonHorizon => t.settings.skinNeonHorizon,
+    AppSkin.ambientChroma => t.settings.skinAmbientChroma,
+    AppSkin.solaris => t.settings.skinSolaris,
+  };
+
+  Widget _skinSelector() => SettingSelectionTile<AppSkin>(
+    pref: SettingsService.appSkin,
+    icon: Symbols.style_rounded,
+    title: t.settings.skin,
+    subtitleBuilder: _skinLabel,
+    options: [for (final skin in AppSkin.values) DialogOption(value: skin, title: _skinLabel(skin))],
+  );
+
+  Widget _overlayCoverArtSelector() => SettingSegmentedTile<OverlayCoverArtSize>(
+    pref: SettingsService.overlayCoverArtSize,
+    icon: Symbols.art_track_rounded,
+    title: t.settings.overlayCoverArt,
+    segments: [
+      ButtonSegment(value: OverlayCoverArtSize.off, label: Text(t.settings.overlayCoverArtOff)),
+      ButtonSegment(value: OverlayCoverArtSize.small, label: Text(t.settings.overlayCoverArtSmall)),
+      ButtonSegment(value: OverlayCoverArtSize.medium, label: Text(t.settings.overlayCoverArtMedium)),
+      ButtonSegment(value: OverlayCoverArtSize.large, label: Text(t.settings.overlayCoverArtLarge)),
+    ],
+  );
 
   // Same label-row-plus-control layout as SegmentedSetting so slider and
   // button-group tiles read as one family inside a SettingsGroup.

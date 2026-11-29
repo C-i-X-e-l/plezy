@@ -1,5 +1,10 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 
+import '../../../services/device_performance.dart';
+import '../../../services/settings_service.dart';
+import '../../../theme/app_skin.dart';
 import '../../app_icon.dart';
 
 /// Centre-screen confirmation of an accepted play/pause command, in the shape
@@ -96,6 +101,52 @@ class _TransportFeedbackIndicatorState extends State<TransportFeedbackIndicator>
 
   @override
   Widget build(BuildContext context) {
+    final skin = AppSkinSpec.of(SettingsService.instanceOrNull?.read(SettingsService.appSkin) ?? AppSkin.classic);
+    final isSquircle = skin.osdButtonStyle == OsdButtonStyle.chroma || skin.osdButtonStyle == OsdButtonStyle.solaris;
+    final radius = BorderRadius.circular(isSquircle ? 20 : TransportFeedbackIndicator.diameter / 2);
+    final useBlur = !skin.isClassic && skin.blurOsd && !DevicePerformance.isReduced;
+    final iconColor = skin.isClassic
+        ? Colors.white
+        : (skin.osdButtonStyle == OsdButtonStyle.glass ? Colors.white : skin.osdAccentColor);
+
+    final Widget badge = skin.isClassic
+        ? Container(
+            width: TransportFeedbackIndicator.diameter,
+            height: TransportFeedbackIndicator.diameter,
+            decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.55), shape: BoxShape.circle),
+            child: Center(
+              child: AppIcon(widget.icon, fill: 1, color: Colors.white, size: TransportFeedbackIndicator.iconSize),
+            ),
+          )
+        : Container(
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              boxShadow: [
+                BoxShadow(color: Colors.black.withValues(alpha: 0.45), blurRadius: 20, offset: const Offset(0, 6)),
+                BoxShadow(color: skin.focusGlowPrimary.withValues(alpha: 0.24), blurRadius: 16),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: radius,
+              child: BackdropFilter(
+                enabled: useBlur,
+                filter: ImageFilter.blur(sigmaX: skin.osdBlurSigma, sigmaY: skin.osdBlurSigma),
+                child: Container(
+                  width: TransportFeedbackIndicator.diameter,
+                  height: TransportFeedbackIndicator.diameter,
+                  decoration: BoxDecoration(
+                    color: skin.osdSurfaceColor,
+                    borderRadius: radius,
+                    border: skin.osdBorderColor != null ? Border.all(color: skin.osdBorderColor!, width: 1.25) : null,
+                  ),
+                  child: Center(
+                    child: AppIcon(widget.icon, fill: 1, color: iconColor, size: TransportFeedbackIndicator.iconSize),
+                  ),
+                ),
+              ),
+            ),
+          );
+
     // Own semantics node: without it the label merges into the full-screen
     // "show playback controls" target behind it, corrupting that button's name
     // and hiding the status. liveRegion announces the transition.
@@ -107,17 +158,7 @@ class _TransportFeedbackIndicatorState extends State<TransportFeedbackIndicator>
       child: Center(
         child: FadeTransition(
           opacity: _opacity,
-          child: ScaleTransition(
-            scale: _scale,
-            child: Container(
-              width: TransportFeedbackIndicator.diameter,
-              height: TransportFeedbackIndicator.diameter,
-              decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.55), shape: BoxShape.circle),
-              child: Center(
-                child: AppIcon(widget.icon, fill: 1, color: Colors.white, size: TransportFeedbackIndicator.iconSize),
-              ),
-            ),
-          ),
+          child: ScaleTransition(scale: _scale, child: badge),
         ),
       ),
     );

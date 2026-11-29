@@ -68,12 +68,13 @@ MediaLibrary _library({
   required String title,
   required ServerId serverId,
   required String serverName,
+  MediaKind kind = MediaKind.movie,
 }) {
   return MediaLibrary(
     id: id,
     backend: MediaBackend.plex,
     title: title,
-    kind: MediaKind.movie,
+    kind: kind,
     serverId: serverId,
     serverName: serverName,
   );
@@ -1011,5 +1012,70 @@ void main() {
     await _press(tester, LogicalKeyboardKey.arrowUp);
     await _press(tester, LogicalKeyboardKey.enter);
     expect(selectedTab, NavigationTabId.search);
+  });
+
+  testWidgets('collapsed rail shows the active library icon and highlight for Movies, TV Shows, and Music', (
+    tester,
+  ) async {
+    final movies = _library(
+      id: '1',
+      title: 'Movies',
+      kind: MediaKind.movie,
+      serverId: ServerId('server-a'),
+      serverName: 'Server A',
+    );
+    final shows = _library(
+      id: '2',
+      title: 'TV Shows',
+      kind: MediaKind.show,
+      serverId: ServerId('server-a'),
+      serverName: 'Server A',
+    );
+    final music = _library(
+      id: '3',
+      title: 'Music',
+      kind: MediaKind.artist,
+      serverId: ServerId('server-a'),
+      serverName: 'Server A',
+    );
+    final allLibs = [movies, shows, music];
+
+    final cases = <(MediaLibrary, IconData)>[
+      (movies, Symbols.movie_rounded),
+      (shows, Symbols.tv_rounded),
+      (music, Symbols.music_note_rounded),
+    ];
+
+    for (final (lib, expectedIcon) in cases) {
+      await _pumpBasicRail(
+        tester,
+        selectedTab: NavigationTabId.libraries,
+        selectedLibraryKey: lib.globalKey,
+        libraries: allLibs,
+        alwaysExpanded: false,
+      );
+
+      final collapsedHeader = find.byWidgetPredicate((w) => w is NavigationRailItem && w.collapsedLabel == lib.title);
+      expect(collapsedHeader, findsOneWidget);
+      expect(
+        find.descendant(of: collapsedHeader, matching: find.byIcon(expectedIcon)),
+        findsOneWidget,
+        reason: 'Collapsed Libraries header should display ${lib.title} icon',
+      );
+      expect(find.descendant(of: collapsedHeader, matching: find.byIcon(Symbols.video_library_rounded)), findsNothing);
+      // Active pill highlight should be visible on the collapsed icon.
+      expect(_railItemDecoration(tester, collapsedHeader)?.color, isNotNull);
+    }
+
+    // Expanded rail restores the generic Libraries header icon while the library row owns the highlight.
+    await _pumpBasicRail(
+      tester,
+      selectedTab: NavigationTabId.libraries,
+      selectedLibraryKey: music.globalKey,
+      libraries: allLibs,
+      alwaysExpanded: true,
+    );
+    final expandedHeader = find.widgetWithText(NavigationRailItem, 'Libraries');
+    expect(find.descendant(of: expandedHeader, matching: find.byIcon(Symbols.video_library_rounded)), findsOneWidget);
   });
 }

@@ -1640,7 +1640,9 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                             LayoutBuilder(
                               builder: (context, constraints) => ClearLogoImage(
                                 client: heroClient,
-                                logoPath: heroItem.clearLogoPath,
+                                logoPath: context.settingsRead(SettingsService.showClearLogo)
+                                    ? heroItem.clearLogoPath
+                                    : null,
                                 width: math.min(heroLogoWidth, constraints.maxWidth),
                                 height: heroLogoHeight,
                                 fallbackWidth: ClearLogoImage.fallbackWidthFor(

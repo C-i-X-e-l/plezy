@@ -219,15 +219,15 @@ class MonoPalette {
   int get hashCode => Object.hash(bg, surface, outline, text, textMuted, accent);
 }
 
-final Map<({MonoPalette palette, TargetPlatform platform}), ThemeData> _monoThemeCache = {};
+final Map<({MonoPalette palette, TargetPlatform platform, double radiusSm}), ThemeData> _monoThemeCache = {};
 
-ThemeData monoTheme(MonoPalette palette) {
+ThemeData monoTheme(MonoPalette palette, {double radiusSm = 8}) {
   // ThemeData derives several defaults from defaultTargetPlatform.
-  final key = (palette: palette, platform: defaultTargetPlatform);
+  final key = (palette: palette, platform: defaultTargetPlatform, radiusSm: radiusSm);
   final cached = _monoThemeCache[key];
   if (cached != null) return cached;
 
-  final theme = _buildMonoTheme(palette, platform: key.platform);
+  final theme = _buildMonoTheme(palette, platform: key.platform, radiusSm: radiusSm);
   _monoThemeCache[key] = theme;
   return theme;
 }
@@ -235,9 +235,10 @@ ThemeData monoTheme(MonoPalette palette) {
 /// [monoTheme] without the cache, for a palette that changes every frame: the
 /// custom theme editor's live preview would otherwise keep every intermediate
 /// palette's theme alive.
-ThemeData monoThemeUncached(MonoPalette palette) => _buildMonoTheme(palette, platform: defaultTargetPlatform);
+ThemeData monoThemeUncached(MonoPalette palette, {double radiusSm = 8}) =>
+    _buildMonoTheme(palette, platform: defaultTargetPlatform, radiusSm: radiusSm);
 
-ThemeData _buildMonoTheme(MonoPalette c, {required TargetPlatform platform}) {
+ThemeData _buildMonoTheme(MonoPalette c, {required TargetPlatform platform, double radiusSm = 8}) {
   final brightness = c.brightness;
   final onAccent = c.onAccent;
   final clickableCursor = WidgetStateProperty.resolveWith<MouseCursor>(
@@ -385,8 +386,8 @@ ThemeData _buildMonoTheme(MonoPalette c, {required TargetPlatform platform}) {
   return base.copyWith(
     extensions: [
       MonoTokens(
-        radiusSm: 8,
-        radiusMd: 12,
+        radiusSm: radiusSm,
+        radiusMd: radiusSm > 12 ? radiusSm : 12,
         radiusLg: 20,
         radiusXs: 5,
         groupGap: 2,

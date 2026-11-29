@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -8,6 +9,9 @@ import 'package:flutter/services.dart';
 import '../focus/dpad_navigator.dart';
 import '../focus/input_mode_tracker.dart';
 import '../focus/key_event_utils.dart';
+import '../services/device_performance.dart';
+import '../services/settings_service.dart';
+import '../theme/app_skin.dart';
 import '../utils/iphone_duo.dart';
 import '../utils/platform_detector.dart';
 
@@ -779,9 +783,9 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with SingleTickerPr
     // hit testing never depends on the sheet child's just-invalidated layout.
     final slideDirection = isTop ? -1.0 : 1.0;
     final slideDistance = size.height;
-    final borderRadius = isTop
-        ? const BorderRadius.vertical(bottom: Radius.circular(16))
-        : const BorderRadius.vertical(top: Radius.circular(16));
+    final skin = AppSkinSpec.of(SettingsService.instanceOrNull?.read(SettingsService.appSkin) ?? AppSkin.classic);
+    final cornerRadius = Radius.circular(skin.isClassic ? 16 : skin.panelRadius);
+    final borderRadius = isTop ? BorderRadius.vertical(bottom: cornerRadius) : BorderRadius.vertical(top: cornerRadius);
 
     final colorScheme = Theme.of(context).colorScheme;
 
@@ -888,12 +892,9 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with SingleTickerPr
                 right: !spansWidth,
                 top: false,
                 bottom: false,
-                child: Material(
-                  key: _sheetKey,
-                  color: _explicitBackgroundColor ?? colorScheme.surface,
-                  borderRadius: borderRadius,
-                  clipBehavior: Clip.antiAlias,
-                  child: SafeArea(
+                child: () {
+                  final useSkinnedSurface = !skin.isClassic && _explicitBackgroundColor == null;
+                  final sheetInner = SafeArea(
                     top: isTop,
                     bottom: !isTop,
                     left: false,
@@ -911,8 +912,75 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with SingleTickerPr
                       alignment: isTop ? Alignment.topCenter : Alignment.bottomCenter,
                       child: ConstrainedBox(constraints: effectiveConstraints, child: sheetContent),
                     ),
-                  ),
-                ),
+                  );
+
+                  if (!useSkinnedSurface) {
+                    return Material(
+                      key: _sheetKey,
+                      color: _explicitBackgroundColor ?? colorScheme.surface,
+                      borderRadius: borderRadius,
+                      clipBehavior: Clip.antiAlias,
+                      child: sheetInner,
+                    );
+                  }
+
+                  final surfaceStart = Color.alphaBlend(
+                    skin.osdSurfaceColor.withValues(alpha: 0.92),
+                    colorScheme.surface,
+                  );
+                  final surfaceEnd = skin.osdSurfaceEndColor != null
+                      ? Color.alphaBlend(skin.osdSurfaceEndColor!.withValues(alpha: 0.94), colorScheme.surface)
+                      : null;
+                  final borderSide = skin.osdBorderColor != null
+                      ? BorderSide(color: skin.osdBorderColor!, width: 1.2)
+                      : BorderSide.none;
+                  final sheetBorder = isTop
+                      ? Border(left: borderSide, right: borderSide, bottom: borderSide)
+                      : Border(left: borderSide, right: borderSide, top: borderSide);
+                  final useBlur = skin.blurOsd && !DevicePerformance.isReduced;
+                  final skinnedBox = DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: surfaceEnd == null ? surfaceStart : null,
+                      gradient: surfaceEnd != null
+                          ? LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [surfaceStart, surfaceEnd],
+                            )
+                          : null,
+                      borderRadius: borderRadius,
+                      border: sheetBorder,
+                    ),
+                    child: Material(
+                      key: _sheetKey,
+                      type: MaterialType.transparency,
+                      borderRadius: borderRadius,
+                      clipBehavior: Clip.antiAlias,
+                      child: sheetInner,
+                    ),
+                  );
+                  return DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: borderRadius,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.52),
+                          blurRadius: 26,
+                          offset: Offset(0, isTop ? 8 : -8),
+                        ),
+                      ],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: borderRadius,
+                      child: useBlur
+                          ? BackdropFilter(
+                              filter: ImageFilter.blur(sigmaX: skin.osdBlurSigma, sigmaY: skin.osdBlurSigma),
+                              child: skinnedBox,
+                            )
+                          : skinnedBox,
+                    ),
+                  );
+                }(),
               ),
             ),
           ),

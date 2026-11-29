@@ -1,8 +1,12 @@
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:plezy/widgets/app_icon.dart';
 
+import '../../../services/device_performance.dart';
+import '../../../services/settings_service.dart';
+import '../../../theme/app_skin.dart';
 import 'transport_feedback_indicator.dart';
 
 /// VLC-style dark pill shown at top-center of the video player.
@@ -15,6 +19,67 @@ class PlayerToastIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final skin = AppSkinSpec.of(SettingsService.instanceOrNull?.read(SettingsService.appSkin) ?? AppSkin.classic);
+    final double cornerRadius = switch (skin.osdButtonStyle) {
+      OsdButtonStyle.classic => 20.0,
+      OsdButtonStyle.chroma || OsdButtonStyle.solaris => 12.0,
+      OsdButtonStyle.noir => 8.0,
+      OsdButtonStyle.glass || OsdButtonStyle.neon => 999.0,
+    };
+    final borderRadius = BorderRadius.circular(cornerRadius);
+    final useBlur = !skin.isClassic && skin.blurOsd && !DevicePerformance.isReduced;
+    final row = Row(
+      mainAxisSize: .min,
+      children: [
+        AppIcon(icon, fill: 1, color: skin.isClassic ? Colors.white : skin.osdAccentColor, size: 16),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: .ellipsis,
+            style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: .bold),
+          ),
+        ),
+      ],
+    );
+
+    final Widget pill = skin.isClassic
+        ? Container(
+            margin: const EdgeInsets.only(top: 20),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.7), borderRadius: borderRadius),
+            child: row,
+          )
+        : Padding(
+            padding: const EdgeInsets.only(top: 20),
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: borderRadius,
+                boxShadow: [
+                  BoxShadow(color: Colors.black.withValues(alpha: 0.45), blurRadius: 16, offset: const Offset(0, 5)),
+                  BoxShadow(color: skin.focusGlowPrimary.withValues(alpha: 0.18), blurRadius: 12),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: borderRadius,
+                child: BackdropFilter(
+                  enabled: useBlur,
+                  filter: ImageFilter.blur(sigmaX: skin.osdBlurSigma, sigmaY: skin.osdBlurSigma),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                    decoration: BoxDecoration(
+                      color: skin.osdSurfaceColor,
+                      borderRadius: borderRadius,
+                      border: skin.osdBorderColor != null ? Border.all(color: skin.osdBorderColor!, width: 1.1) : null,
+                    ),
+                    child: row,
+                  ),
+                ),
+              ),
+            ),
+          );
+
     // Own semantics node: without it the pill's text merges into whatever
     // full-screen control sits behind it (the "show playback controls" tap
     // target), corrupting that button's name and hiding the status. liveRegion
@@ -28,29 +93,7 @@ class PlayerToastIndicator extends StatelessWidget {
         alignment: .topCenter,
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.8),
-          child: Container(
-            margin: const EdgeInsets.only(top: 20),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.7),
-              borderRadius: const BorderRadius.all(Radius.circular(20)),
-            ),
-            child: Row(
-              mainAxisSize: .min,
-              children: [
-                AppIcon(icon, fill: 1, color: Colors.white, size: 16),
-                const SizedBox(width: 4),
-                Flexible(
-                  child: Text(
-                    text,
-                    maxLines: 1,
-                    overflow: .ellipsis,
-                    style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: .bold),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          child: pill,
         ),
       ),
     );

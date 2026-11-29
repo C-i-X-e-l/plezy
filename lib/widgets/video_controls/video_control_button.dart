@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:plezy/widgets/app_icon.dart';
 
+import '../../focus/card_focus_scope.dart';
 import '../../focus/focus_theme.dart';
 import '../../focus/focusable_wrapper.dart';
+import '../../services/settings_service.dart';
+import '../../theme/app_skin.dart';
 import 'widgets/player_focus_disc.dart';
 
 /// A standardized icon button for the video player's control rows.
@@ -45,6 +48,10 @@ class VideoControlButton extends StatelessWidget {
   /// When true, the icon color defaults to amber instead of white.
   final bool isActive;
 
+  /// Whether this is the primary Play/Pause hero transport control (receives
+  /// larger hero pill/orb styling on modern skins).
+  final bool isPrimaryHero;
+
   /// Optional FocusNode for D-pad/keyboard navigation.
   /// When provided, the button becomes focusable with visual focus indicator.
   final FocusNode? focusNode;
@@ -68,6 +75,7 @@ class VideoControlButton extends StatelessWidget {
     this.semanticValue,
     this.checked,
     this.isActive = false,
+    this.isPrimaryHero = false,
     this.focusNode,
     this.onKeyEvent,
     this.onFocusChange,
@@ -79,44 +87,55 @@ class VideoControlButton extends StatelessWidget {
     final idleColor = color ?? (isActive ? Colors.amber : Colors.white);
     final label = this.label;
     final effectiveSemanticLabel = semanticLabel ?? label ?? tooltip;
+    final skin = AppSkinSpec.of(SettingsService.instanceOrNull?.read(SettingsService.appSkin) ?? AppSkin.classic);
+    final minExtent = isPrimaryHero ? 48.0 : (skin.isClassic ? 40.0 : 38.0);
 
-    Widget button(Color iconColor) => label == null
-        ? IconButton(
-            icon: AppIcon(icon, fill: 1, color: iconColor, size: iconSize),
-            iconSize: iconSize,
-            onPressed: onPressed,
-            tooltip: tooltip,
-            constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-          )
-        : Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              onTap: onPressed,
-              customBorder: const StadiumBorder(),
-              child: SizedBox(
-                height: 40,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      AppIcon(icon, fill: 1, color: iconColor, size: iconSize),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          label,
-                          maxLines: 1,
-                          softWrap: false,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: iconColor, fontSize: 14, fontWeight: FontWeight.w600),
+    Widget button(Color iconColor, {bool isHighlighted = false}) {
+      final useActiveGlyph = isPrimaryHero || isHighlighted || isActive || skin.isClassic;
+      final iconFill = useActiveGlyph ? skin.iconFillActive : skin.iconFillIdle;
+      final iconWeight = useActiveGlyph ? skin.iconWeightActive : skin.iconWeightIdle;
+      return label == null
+          ? IconButton(
+              icon: AppIcon(icon, fill: iconFill, weight: iconWeight, color: iconColor, size: iconSize),
+              iconSize: iconSize,
+              onPressed: onPressed,
+              tooltip: tooltip,
+              padding: skin.isClassic ? null : EdgeInsets.zero,
+              style: skin.isClassic ? null : IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+              constraints: skin.isClassic
+                  ? BoxConstraints(minWidth: minExtent, minHeight: minExtent)
+                  : BoxConstraints.tightFor(width: minExtent, height: minExtent),
+            )
+          : Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                onTap: onPressed,
+                customBorder: const StadiumBorder(),
+                child: SizedBox(
+                  height: 40,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AppIcon(icon, fill: iconFill, weight: iconWeight, color: iconColor, size: iconSize),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: iconColor, fontSize: 14, fontWeight: FontWeight.w600),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-          );
+            );
+    }
 
     if (focusNode != null) {
       return FocusableWrapper(
@@ -134,8 +153,9 @@ class VideoControlButton extends StatelessWidget {
         child: PlayerFocusDisc(
           iconColor: idleColor,
           isActive: isActive,
+          isPrimaryHero: isPrimaryHero,
           borderRadius: label == null ? null : const BorderRadius.all(Radius.circular(20)),
-          builder: (context, iconColor) => button(iconColor),
+          builder: (context, iconColor) => button(iconColor, isHighlighted: CardFocusScope.maybeOf(context) ?? false),
         ),
       );
     }

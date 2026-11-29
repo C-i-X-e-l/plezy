@@ -6,6 +6,8 @@ import '../../../models/livetv_capture_buffer.dart';
 import '../../../mpv/mpv.dart';
 import '../../../focus/card_focus_scope.dart';
 import '../../../focus/focusable_wrapper.dart';
+import '../../../services/settings_service.dart';
+import '../../../theme/app_skin.dart';
 import '../../../utils/formatters.dart';
 import '../../clickable_cursor.dart';
 import '../helpers/eager_horizontal_drag_recognizer.dart';
@@ -238,6 +240,9 @@ class _LiveTimelineBarState extends State<LiveTimelineBar> {
                       painter: _LiveTimelinePainter(
                         positionFraction: positionFraction,
                         showFocusKnob: CardFocusScope.maybeOf(context) ?? false,
+                        skinSpec: AppSkinSpec.of(
+                          SettingsService.instanceOrNull?.read(SettingsService.appSkin) ?? AppSkin.classic,
+                        ),
                       ),
                     ),
                   ),
@@ -285,14 +290,15 @@ class _LiveTimelinePainter extends CustomPainter {
 
   /// D-pad focus: draw the shared focus knob instead of the handle (#2383).
   final bool showFocusKnob;
+  final AppSkinSpec skinSpec;
 
-  _LiveTimelinePainter({required this.positionFraction, required this.showFocusKnob});
+  _LiveTimelinePainter({required this.positionFraction, required this.showFocusKnob, required this.skinSpec});
 
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width;
     final trackY = size.height / 2;
-    const trackHeight = 8.0;
+    final trackHeight = skinSpec.isClassic ? 8.0 : skinSpec.timelineTrackHeight;
     final trackRadius = Radius.circular(trackHeight / 2);
     final posX = positionFraction * w;
 
@@ -301,17 +307,41 @@ class _LiveTimelinePainter extends CustomPainter {
         Rect.fromCenter(center: Offset(w / 2, trackY), width: w, height: trackHeight),
         trackRadius,
       ),
-      Paint()..color = Colors.white.withValues(alpha: 0.15),
+      Paint()..color = Colors.white.withValues(alpha: skinSpec.isClassic ? 0.15 : 0.25),
     );
 
     if (posX > 0) {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTRB(0, trackY - trackHeight / 2, posX, trackY + trackHeight / 2),
-          trackRadius,
-        ),
-        Paint()..color = Colors.red,
+      final activeRect = Rect.fromLTRB(0, trackY - trackHeight / 2, posX, trackY + trackHeight / 2);
+      final activeRRect = RRect.fromRectAndRadius(activeRect, trackRadius);
+      if (skinSpec.isClassic) {
+        canvas.drawRRect(activeRRect, Paint()..color = Colors.red);
+      } else {
+        canvas.drawRRect(
+          activeRRect,
+          Paint()
+            ..color = skinSpec.timelineThumbGlowColor.withValues(alpha: 0.42)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7),
+        );
+        canvas.drawRRect(
+          activeRRect,
+          Paint()..shader = LinearGradient(colors: skinSpec.timelineGradientColors).createShader(activeRect),
+        );
+      }
+    }
+
+    if (!skinSpec.isClassic) {
+      final center = Offset(posX, trackY);
+      final radius = showFocusKnob ? 9.5 : 6.5;
+      canvas.drawCircle(
+        center,
+        radius + (showFocusKnob ? 4.0 : 2.5),
+        Paint()
+          ..color = skinSpec.timelineThumbGlowColor.withValues(alpha: showFocusKnob ? 0.65 : 0.45)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, showFocusKnob ? 10 : 7),
       );
+      canvas.drawCircle(center, radius, Paint()..color = skinSpec.timelineThumbColor);
+      canvas.drawCircle(center, radius * 0.45, Paint()..color = Colors.white.withValues(alpha: 0.55));
+      return;
     }
 
     if (showFocusKnob) {
@@ -333,5 +363,7 @@ class _LiveTimelinePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _LiveTimelinePainter oldDelegate) =>
-      positionFraction != oldDelegate.positionFraction || showFocusKnob != oldDelegate.showFocusKnob;
+      positionFraction != oldDelegate.positionFraction ||
+      showFocusKnob != oldDelegate.showFocusKnob ||
+      skinSpec.skin != oldDelegate.skinSpec.skin;
 }

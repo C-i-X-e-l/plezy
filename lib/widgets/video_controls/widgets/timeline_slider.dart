@@ -6,6 +6,8 @@ import '../../../i18n/strings.g.dart';
 import '../../../focus/focusable_wrapper.dart';
 import '../../../focus/input_mode_tracker.dart';
 import '../../../services/scrub_preview_source.dart';
+import '../../../services/settings_service.dart';
+import '../../../theme/app_skin.dart';
 import '../../../utils/formatters.dart';
 import '../helpers/eager_horizontal_drag_recognizer.dart';
 import '../helpers/render_geometry.dart';
@@ -303,6 +305,7 @@ class _TimelineSliderState extends State<TimelineSlider> {
             (widget.showKeyRepeatThumbnail && widget.thumbnailDataBuilder != null));
     final isKeyboardMode = InputModeTracker.isKeyboardMode(context);
     final showFocus = _isFocused && isKeyboardMode;
+    final skinSpec = AppSkinSpec.of(SettingsService.instanceOrNull?.read(SettingsService.appSkin) ?? AppSkin.classic);
 
     // The element tree below is structurally identical on every build: an
     // in-flight drag must never be disposed mid-gesture by a tree flip, and
@@ -345,6 +348,7 @@ class _TimelineSliderState extends State<TimelineSlider> {
                       chapters: widget.chaptersLoaded && widget.showChapterMarkersOnTimeline
                           ? widget.chapters
                           : const [],
+                      trackHeight: skinSpec.timelineTrackHeight,
                     ),
                   ),
                 ),
@@ -367,17 +371,30 @@ class _TimelineSliderState extends State<TimelineSlider> {
                 child: IgnorePointer(
                   child: SliderTheme(
                     data: SliderTheme.of(context).copyWith(
-                      trackHeight: 8,
+                      trackHeight: skinSpec.timelineTrackHeight,
                       trackGap: 0,
                       padding: .zero,
+                      trackShape: skinSpec.isClassic
+                          ? null
+                          : _SkinnedGradientTrackShape(
+                              gradientColors: skinSpec.timelineGradientColors,
+                              glowColor: skinSpec.timelineThumbGlowColor,
+                            ),
                       overlayShape: const RoundSliderOverlayShape(overlayRadius: 0),
                       tickMarkShape: SliderTickMarkShape.noTickMark,
-                      // D-pad focus swaps the 4x20 handle for a shadowed knob
-                      // (#2383); in pointer mode the handle always shows, and
-                      // an unfocused timeline in D-pad mode shows none.
-                      thumbShape: showFocus ? const _FocusKnobThumbShape() : null,
+                      // Modern skins always display a glowing circular orb thumb
+                      // (enlarging when D-pad focused); Classic preserves the
+                      // original handle-vs-focus-knob behavior.
+                      thumbShape: !skinSpec.isClassic
+                          ? _SkinnedGlowThumbShape(
+                              radius: showFocus ? 9.5 : 6.5,
+                              color: skinSpec.timelineThumbColor,
+                              glowColor: skinSpec.timelineThumbGlowColor,
+                              isFocused: showFocus,
+                            )
+                          : (showFocus ? const _FocusKnobThumbShape() : null),
                       thumbSize: WidgetStatePropertyAll(
-                        (!isKeyboardMode || _isFocused) ? const Size(4, 20) : Size.zero,
+                        (!skinSpec.isClassic || !isKeyboardMode || _isFocused) ? const Size(4, 20) : Size.zero,
                       ),
                     ),
                     child: Slider(
@@ -385,7 +402,7 @@ class _TimelineSliderState extends State<TimelineSlider> {
                       min: 0.0,
                       max: max,
                       onChanged: _noopSliderChanged,
-                      activeColor: Colors.white,
+                      activeColor: skinSpec.osdAccentColor,
                       inactiveColor: Colors.transparent,
                     ),
                   ),
@@ -531,4 +548,111 @@ class _FocusKnobThumbShape extends SliderComponentShape {
     required double textScaleFactor,
     required Size sizeWithOverflow,
   }) => paintPlayerFocusKnob(context.canvas, center);
+}
+
+class _SkinnedGradientTrackShape extends RoundedRectSliderTrackShape {
+  const _SkinnedGradientTrackShape({required this.gradientColors, required this.glowColor});
+
+  final List<Color> gradientColors;
+  final Color glowColor;
+
+  @override
+  Rect getPreferredRect({
+    required RenderBox parentBox,
+    Offset offset = Offset.zero,
+    required SliderThemeData sliderTheme,
+    bool isEnabled = false,
+    bool isDiscrete = false,
+  }) {
+    final trackHeight = sliderTheme.trackHeight ?? 6;
+    final trackTop = offset.dy + (parentBox.size.height - trackHeight) / 2;
+    return Rect.fromLTWH(offset.dx, trackTop, parentBox.size.width, trackHeight);
+  }
+
+  @override
+  void paint(
+    PaintingContext context,
+    Offset offset, {
+    required RenderBox parentBox,
+    required SliderThemeData sliderTheme,
+    required Animation<double> enableAnimation,
+    required TextDirection textDirection,
+    required Offset thumbCenter,
+    Offset? secondaryOffset,
+    bool isDiscrete = false,
+    bool isEnabled = false,
+    double additionalActiveTrackHeight = 0,
+  }) {
+    final trackRect = getPreferredRect(
+      parentBox: parentBox,
+      offset: offset,
+      sliderTheme: sliderTheme,
+      isEnabled: isEnabled,
+      isDiscrete: isDiscrete,
+    );
+    if (trackRect.width <= 0) return;
+
+    final activeEnd = thumbCenter.dx.clamp(trackRect.left, trackRect.right);
+    if (activeEnd <= trackRect.left) return;
+
+    final activeRect = Rect.fromLTRB(trackRect.left, trackRect.top, activeEnd, trackRect.bottom);
+    final radius = Radius.circular(trackRect.height / 2);
+    final activeRRect = RRect.fromRectAndRadius(activeRect, radius);
+
+    // Soft neon/luminous halo beneath the active progress bar.
+    final glowPaint = Paint()
+      ..color = glowColor.withValues(alpha: 0.42)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7);
+    context.canvas.drawRRect(activeRRect, glowPaint);
+
+    final gradientPaint = Paint()..shader = LinearGradient(colors: gradientColors).createShader(activeRect);
+    context.canvas.drawRRect(activeRRect, gradientPaint);
+  }
+}
+
+class _SkinnedGlowThumbShape extends SliderComponentShape {
+  const _SkinnedGlowThumbShape({
+    required this.radius,
+    required this.color,
+    required this.glowColor,
+    required this.isFocused,
+  });
+
+  final double radius;
+  final Color color;
+  final Color glowColor;
+  final bool isFocused;
+
+  @override
+  Size getPreferredSize(bool isEnabled, bool isDiscrete) => Size.fromRadius(radius);
+
+  @override
+  void paint(
+    PaintingContext context,
+    Offset center, {
+    required Animation<double> activationAnimation,
+    required Animation<double> enableAnimation,
+    required bool isDiscrete,
+    required TextPainter labelPainter,
+    required RenderBox parentBox,
+    required SliderThemeData sliderTheme,
+    required TextDirection textDirection,
+    required double value,
+    required double textScaleFactor,
+    required Size sizeWithOverflow,
+  }) {
+    final canvas = context.canvas;
+    // Outer bloom glow
+    canvas.drawCircle(
+      center,
+      radius + (isFocused ? 4.0 : 2.5),
+      Paint()
+        ..color = glowColor.withValues(alpha: isFocused ? 0.65 : 0.45)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, isFocused ? 10 : 7),
+    );
+    // Solid glowing orb
+    canvas.drawCircle(center, radius, Paint()..color = color);
+    // Subtle crisp bright core highlight
+    canvas.drawCircle(center, radius * 0.45, Paint()..color = Colors.white.withValues(alpha: 0.55));
+  }
 }
