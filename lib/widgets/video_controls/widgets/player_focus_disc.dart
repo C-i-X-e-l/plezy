@@ -64,8 +64,8 @@ class PlayerFocusDisc extends StatelessWidget {
     final decoration = _buildSkinnedDecoration(skin, showFocus: showFocus);
     final effectiveIconColor = _resolveSkinnedIconColor(skin, showFocus: showFocus);
     final EdgeInsets? margin = switch (skin.osdButtonStyle) {
-      OsdButtonStyle.chroma => const EdgeInsets.symmetric(horizontal: 3),
-      OsdButtonStyle.solaris => EdgeInsets.symmetric(horizontal: isPrimaryHero ? 5 : 3),
+      OsdButtonStyle.chroma => EdgeInsets.symmetric(horizontal: isPrimaryHero ? 5 : 3),
+      OsdButtonStyle.solaris => const EdgeInsets.symmetric(horizontal: 3),
       OsdButtonStyle.glass => EdgeInsets.symmetric(horizontal: isPrimaryHero ? 5 : 2.5),
       OsdButtonStyle.noir => EdgeInsets.symmetric(horizontal: isPrimaryHero ? 5 : 2.5),
       OsdButtonStyle.neon => EdgeInsets.symmetric(horizontal: isPrimaryHero ? 6 : 2.5),
@@ -180,7 +180,7 @@ class PlayerFocusDisc extends StatelessWidget {
         );
 
       case OsdButtonStyle.chroma:
-        final squircleRadius = borderRadius ?? BorderRadius.circular(isPrimaryHero ? 15 : 11);
+        final squircleRadius = borderRadius ?? BorderRadius.circular(isPrimaryHero ? 14 : 10);
         if (isPrimaryHero) {
           return BoxDecoration(
             borderRadius: squircleRadius,
@@ -188,8 +188,9 @@ class PlayerFocusDisc extends StatelessWidget {
             border: showFocus ? Border.all(color: Colors.white, width: 2.2) : null,
             boxShadow: [
               BoxShadow(
-                color: skin.osdAccentColor.withValues(alpha: showFocus ? 0.62 : 0.34),
-                blurRadius: showFocus ? 18 : 10,
+                color: skin.osdAccentColor.withValues(alpha: showFocus ? 0.65 : 0.42),
+                blurRadius: showFocus ? 20 : 14,
+                spreadRadius: showFocus ? 1.5 : 0.5,
               ),
             ],
           );
@@ -198,17 +199,17 @@ class PlayerFocusDisc extends StatelessWidget {
           return BoxDecoration(
             borderRadius: squircleRadius,
             color: skin.osdAccentColor,
-            boxShadow: [BoxShadow(color: skin.osdAccentColor.withValues(alpha: 0.52), blurRadius: 14)],
+            boxShadow: [BoxShadow(color: skin.osdAccentColor.withValues(alpha: 0.55), blurRadius: 14, spreadRadius: 1)],
           );
         }
         return BoxDecoration(
           borderRadius: squircleRadius,
           color: const Color(0x2E8AD8E8),
-          border: Border.all(color: const Color(0x408AD8E8), width: 1),
+          border: Border.all(color: const Color(0x408AD8E8), width: 1.0),
         );
 
       case OsdButtonStyle.solaris:
-        final squircleRadius = borderRadius ?? BorderRadius.circular(isPrimaryHero ? 14 : 10);
+        final squircleRadius = borderRadius ?? BorderRadius.circular(isPrimaryHero ? 15 : 11);
         if (isPrimaryHero) {
           return BoxDecoration(
             borderRadius: squircleRadius,
@@ -220,13 +221,12 @@ class PlayerFocusDisc extends StatelessWidget {
             border: showFocus ? Border.all(color: Colors.white, width: 2.2) : null,
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFFFFB74D).withValues(alpha: showFocus ? 0.65 : 0.42),
-                blurRadius: showFocus ? 20 : 14,
-                spreadRadius: showFocus ? 1.5 : 0.5,
+                color: const Color(0xFFFFB74D).withValues(alpha: showFocus ? 0.62 : 0.34),
+                blurRadius: showFocus ? 18 : 10,
               ),
               BoxShadow(
-                color: const Color(0xFF4DD0C5).withValues(alpha: showFocus ? 0.50 : 0.32),
-                blurRadius: showFocus ? 14 : 10,
+                color: const Color(0xFF4DD0C5).withValues(alpha: showFocus ? 0.45 : 0.24),
+                blurRadius: showFocus ? 14 : 8,
               ),
             ],
           );
@@ -239,15 +239,13 @@ class PlayerFocusDisc extends StatelessWidget {
               end: Alignment.bottomRight,
               colors: [Color(0xFF4DD0C5), Color(0xFFFFB74D)],
             ),
-            boxShadow: [
-              BoxShadow(color: const Color(0xFFFFB74D).withValues(alpha: 0.55), blurRadius: 14, spreadRadius: 1),
-            ],
+            boxShadow: [BoxShadow(color: const Color(0xFFFFB74D).withValues(alpha: 0.52), blurRadius: 14)],
           );
         }
         return BoxDecoration(
           borderRadius: squircleRadius,
-          color: const Color(0x88132834),
-          border: Border.all(color: const Color(0x66F0A442), width: 1.0),
+          color: const Color(0x2EF0A442),
+          border: Border.all(color: const Color(0x48F0A442), width: 1),
         );
     }
   }

@@ -879,7 +879,7 @@ class SettingsService extends BaseSharedPreferencesService {
   static const showExploreTab = BoolPref('show_explore_tab', defaultValue: true);
   static const alwaysKeepSidebarOpen = BoolPref('always_keep_sidebar_open');
   static const showSearchAtTopOfSidebar = BoolPref('show_search_at_top_of_sidebar', defaultValue: true);
-  static const appSkin = EnumPref<AppSkin>('app_skin', values: AppSkin.values, defaultValue: AppSkin.solaris);
+  static const appSkin = EnumPref<AppSkin>('app_skin', values: AppSkin.values, defaultValue: AppSkin.ambientChroma);
   static const overlayCoverArtSize = EnumPref<OverlayCoverArtSize>(
     'overlay_cover_art_size',
     values: OverlayCoverArtSize.values,

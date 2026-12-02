@@ -789,21 +789,21 @@ class DesktopVideoControlsState extends State<DesktopVideoControls> {
               ),
             ),
             OsdButtonStyle.chroma => BoxDecoration(
-              color: (i.isEven ? const Color(0xFF4DD0C5) : skin.osdAccentColor).withValues(alpha: 0.22),
+              color: (i.isEven ? skin.osdAccentColor : const Color(0xFF8AD8E8)).withValues(alpha: 0.16),
               borderRadius: BorderRadius.circular(999),
               border: Border.all(
-                color: (i.isEven ? const Color(0xFF4DD0C5) : skin.osdAccentColor).withValues(alpha: 0.45),
+                color: (i.isEven ? skin.osdAccentColor : const Color(0xFF8AD8E8)).withValues(alpha: 0.48),
                 width: 0.9,
               ),
             ),
             OsdButtonStyle.solaris => BoxDecoration(
               color: (i.isEven ? skin.osdAccentColor : (skin.osdSecondaryAccentColor ?? skin.osdAccentColor))
-                  .withValues(alpha: 0.14),
+                  .withValues(alpha: 0.22),
               borderRadius: BorderRadius.circular(999),
               border: Border.all(
                 color: (i.isEven ? skin.osdAccentColor : (skin.osdSecondaryAccentColor ?? skin.osdAccentColor))
-                    .withValues(alpha: 0.72),
-                width: 1.0,
+                    .withValues(alpha: 0.45),
+                width: 0.9,
               ),
             ),
             OsdButtonStyle.classic => const BoxDecoration(),
@@ -875,8 +875,7 @@ class DesktopVideoControlsState extends State<DesktopVideoControls> {
 
   Widget _buildTopBarContent(BuildContext _, double leftPadding) {
     final skin = _skinSpec;
-    final isBottomHeaderSkin =
-        skin.osdButtonStyle == OsdButtonStyle.noir || skin.osdButtonStyle == OsdButtonStyle.chroma;
+    final isBottomHeaderSkin = !skin.isClassic && !skin.compactTopPill;
 
     if (skin.compactTopPill) {
       final item = widget.metadata;
@@ -1019,7 +1018,7 @@ class DesktopVideoControlsState extends State<DesktopVideoControls> {
     final canInteract = _canControl && hasFrame;
     final skin = _skinSpec;
     final coverArtSize = _coverArtSize;
-    final showInlineHeader = skin.osdButtonStyle == OsdButtonStyle.noir || skin.osdButtonStyle == OsdButtonStyle.chroma;
+    final showInlineHeader = !skin.isClassic && !skin.compactTopPill;
     final controlsColumn = Column(
       mainAxisSize: .min,
       children: [

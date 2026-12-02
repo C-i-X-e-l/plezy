@@ -264,8 +264,14 @@ class NavigationRailItem extends StatelessWidget {
       case SidebarActiveStyle.amberPill:
         return BoxDecoration(
           color: skin.osdAccentColor.withValues(alpha: focused ? 1.0 : 0.94),
-          borderRadius: radius,
-          boxShadow: [BoxShadow(color: skin.osdAccentColor.withValues(alpha: focused ? 0.48 : 0.30), blurRadius: 14)],
+          borderRadius: BorderRadius.circular(collapsedLayout ? 14 : MonoTokens.radiusFull),
+          boxShadow: [
+            BoxShadow(
+              color: skin.osdAccentColor.withValues(alpha: focused ? 0.56 : 0.36),
+              blurRadius: 16,
+              spreadRadius: 1,
+            ),
+          ],
         );
       case SidebarActiveStyle.solarisGradientPill:
         return BoxDecoration(
@@ -274,14 +280,10 @@ class NavigationRailItem extends StatelessWidget {
             end: Alignment.bottomRight,
             colors: [Color(0xFF4DD0C5), Color(0xFFFFB74D)],
           ),
-          borderRadius: BorderRadius.circular(collapsedLayout ? 14 : MonoTokens.radiusFull),
+          borderRadius: radius,
           boxShadow: [
-            BoxShadow(
-              color: const Color(0xFFFFB74D).withValues(alpha: focused ? 0.56 : 0.38),
-              blurRadius: 16,
-              spreadRadius: 1,
-            ),
-            BoxShadow(color: const Color(0xFF4DD0C5).withValues(alpha: focused ? 0.36 : 0.24), blurRadius: 12),
+            BoxShadow(color: const Color(0xFFFFB74D).withValues(alpha: focused ? 0.48 : 0.30), blurRadius: 14),
+            BoxShadow(color: const Color(0xFF4DD0C5).withValues(alpha: focused ? 0.32 : 0.20), blurRadius: 12),
           ],
         );
     }
@@ -328,7 +330,7 @@ class NavigationRailItem extends StatelessWidget {
     final isOrb = skin.sidebarActiveStyle == SidebarActiveStyle.glassOrb;
     final isNeonSquare =
         skin.sidebarActiveStyle == SidebarActiveStyle.neonGradientPill ||
-        skin.sidebarActiveStyle == SidebarActiveStyle.solarisGradientPill;
+        skin.sidebarActiveStyle == SidebarActiveStyle.amberPill;
     final pillW = isOrb
         ? 40.0
         : isNeonSquare
